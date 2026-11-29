@@ -107,7 +107,6 @@ public class MainActivity extends AppCompatActivity {
         rootLayout.addView(sub);
     }
 
-    // STEP 1: Connect Sender Gmail
     private void showStep1ConnectGmail() {
         TextView stepLabel = makeLabel("STEP 1 OF 2: CONNECT DEVICE GMAIL", "#00E5FF", 15, true);
         rootLayout.addView(stepLabel);
@@ -118,7 +117,7 @@ public class MainActivity extends AppCompatActivity {
         EditText etSender = makeInput("Enter Sender Gmail (e.g. name@gmail.com)", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         rootLayout.addView(etSender);
 
-        Button btnNext = makeButton("CONNECT GMAIL & NEXT ➔", "#00E5FF", "#0A192F");
+        Button btnNext = makeButton("CONNECT GMAIL & NEXT >>", "#00E5FF", "#0A192F");
         btnNext.setOnClickListener(v -> {
             String email = etSender.getText().toString().trim();
             if (!email.contains("@") || !email.contains(".")) {
@@ -131,12 +130,11 @@ public class MainActivity extends AppCompatActivity {
         rootLayout.addView(btnNext);
     }
 
-    // STEP 2: Receiver Gmail + 4-Digit Master PIN
     private void showStep2ReceiverAndPin(String senderGmail) {
         TextView stepLabel = makeLabel("STEP 2 OF 2: RECEIVER GMAIL & MASTER PIN", "#FFD700", 15, true);
         rootLayout.addView(stepLabel);
 
-        TextView connected = makeLabel("✓ Connected Gmail: " + senderGmail, "#64FFDA", 13, false);
+        TextView connected = makeLabel("Connected Gmail: " + senderGmail, "#64FFDA", 13, false);
         rootLayout.addView(connected);
 
         EditText etReceiver = makeInput("Receiver Gmail (Where GPS + Selfie goes)", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
@@ -145,7 +143,7 @@ public class MainActivity extends AppCompatActivity {
         EditText etPin = makeInput("Set 4-Digit Master PIN (For Nitinol Lock)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         rootLayout.addView(etPin);
 
-        Button btnSave = makeButton("SAVE & ACTIVATE PROTECTION ✓", "#FFD700", "#0A192F");
+        Button btnSave = makeButton("SAVE & ACTIVATE PROTECTION", "#FFD700", "#0A192F");
         btnSave.setOnClickListener(v -> {
             String rec = etReceiver.getText().toString().trim();
             String pin = etPin.getText().toString().trim();
@@ -163,21 +161,20 @@ public class MainActivity extends AppCompatActivity {
         rootLayout.addView(btnSave);
     }
 
-    // STEP 3: Full Universal Control Dashboard
     private void showStep3ProDashboard(String sender, String receiver, String savedPin) {
         boolean isAdmin = dpm.isAdminActive(adminComponent);
 
         TextView statusCard = makeLabel(
-            "● DEVICE GMAIL: " + sender + "\n" +
-            "● ALERT GMAIL: " + receiver + "\n" +
-            "● SYSTEM SHIELD: " + (isAdmin ? "ACTIVE (PROTECTED)" : "TAP BUTTON 1 TO ACTIVATE"),
+            "DEVICE GMAIL: " + sender + "\n" +
+            "ALERT GMAIL: " + receiver + "\n" +
+            "SYSTEM SHIELD: " + (isAdmin ? "ACTIVE (PROTECTED)" : "TAP BUTTON 1 TO ACTIVATE"),
             isAdmin ? "#64FFDA" : "#FF5252", 13, true
         );
         statusCard.setBackgroundColor(Color.parseColor("#112240"));
         statusCard.setPadding(30, 30, 30, 30);
         rootLayout.addView(statusCard);
 
-        Button btnAdmin = makeButton(isAdmin ? "✓ SYSTEM SHIELD ACTIVE" : "1. ACTIVATE SYSTEM SHIELD (ADMIN)", "#00E5FF", "#0A192F");
+        Button btnAdmin = makeButton(isAdmin ? "SYSTEM SHIELD ACTIVE" : "1. ACTIVATE SYSTEM SHIELD (ADMIN)", "#00E5FF", "#0A192F");
         btnAdmin.setOnClickListener(v -> {
             requestAllPermissions();
             try {
@@ -195,7 +192,7 @@ public class MainActivity extends AppCompatActivity {
         btnOtg.setOnClickListener(v -> showPinUnlockDialog(savedPin, receiver));
         rootLayout.addView(btnOtg);
 
-        Button btnAlert = makeButton(isTrackingActive ? "■ STOP 5-MIN THEFT TRACKING" : "3. START 5-MIN GPS + SELFIE ALERT", "#FF5252", "#FFFFFF");
+        Button btnAlert = makeButton(isTrackingActive ? "STOP 5-MIN THEFT TRACKING" : "3. START 5-MIN GPS + SELFIE ALERT", "#FF5252", "#FFFFFF");
         btnAlert.setOnClickListener(v -> {
             if (!isTrackingActive) {
                 isTrackingActive = true;
@@ -267,7 +264,7 @@ public class MainActivity extends AppCompatActivity {
                 if (conn != null) {
                     conn.controlTransfer(0x40, 0x01, 1, 0, null, 0, 1000);
                     new Handler(Looper.getMainLooper()).postDelayed(conn::close, 1000);
-                    Toast.makeText(this, "5V OTG PULSE SENT (1s) — NITINOL LOCK OPENED!", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "5V OTG PULSE SENT (1s) - NITINOL LOCK OPENED!", Toast.LENGTH_LONG).show();
                 }
             }
         }
@@ -358,4 +355,28 @@ public class MainActivity extends AppCompatActivity {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 12, 0, 20);
         et.setLayoutParams(lp);
-        return et
+        return et;
+    }
+
+    private Button makeButton(String text, String bgHex, String textHex) {
+        Button btn = new Button(this);
+        btn.setText(text);
+        btn.setBackgroundColor(Color.parseColor(bgHex));
+        btn.setTextColor(Color.parseColor(textHex));
+        btn.setTypeface(null, Typeface.BOLD);
+        btn.setPadding(24, 28, 24, 28);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 16, 0, 16);
+        btn.setLayoutParams(lp);
+        return btn;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!prefs.getString("master_pin", "").isEmpty()) {
+            renderCurrentStep();
+        }
+    }
+}
