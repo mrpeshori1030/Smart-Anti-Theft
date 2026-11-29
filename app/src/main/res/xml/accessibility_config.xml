@@ -3,5 +3,5 @@
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="true"
-    android:description="Peshawar Security Command Anti-Tamper Guard"
+    android:description="@string/guard_desc"
     android:notificationTimeout="50" />
