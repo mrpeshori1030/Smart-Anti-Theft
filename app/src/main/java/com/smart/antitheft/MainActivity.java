@@ -7,8 +7,16 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.hardware.usb.UsbDevice;
@@ -28,10 +36,13 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
@@ -59,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
                             tvGmailStatus.setText("? GMAIL LINKED: " + email);
                             tvGmailStatus.setTextColor(Color.parseColor("#00E676"));
                         }
-                        Toast.makeText(this, "Account Connected: " + email, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Gmail Connected: " + email, Toast.LENGTH_SHORT).show();
                     }
                 }
             });
@@ -72,64 +83,88 @@ public class MainActivity extends AppCompatActivity {
         dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
         adminComponent = new ComponentName(this, AdminReceiver.class);
 
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setFillViewport(true);
+        scrollView.setBackground(new PeshawarCommandBackground());
+
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
-        rootLayout.setBackgroundColor(Color.parseColor("#060D1A"));
         int pad = dp(18);
-        rootLayout.setPadding(pad, dp(14), pad, dp(10));
-        setContentView(rootLayout);
+        rootLayout.setPadding(pad, dp(14), pad, dp(12));
+
+        scrollView.addView(rootLayout);
+        setContentView(scrollView);
         renderScreen();
     }
 
     private void renderScreen() {
         rootLayout.removeAllViews();
         String connectedGmail = prefs.getString("sender_gmail", "");
-        String savedUsername = prefs.getString("username", "");
         String savedPin = prefs.getString("master_pin", "");
+
+        TextView cityBadge = new TextView(this);
+        cityBadge.setText("? PESHAWAR SECURITY COMMAND • GPS & HARDWARE DEFENSE ?");
+        cityBadge.setTextColor(Color.parseColor("#64FFDA"));
+        cityBadge.setTextSize(9);
+        cityBadge.setTypeface(null, Typeface.BOLD);
+        cityBadge.setGravity(Gravity.CENTER);
+        cityBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        cityBadge.setBackground(create3DPill("#0B1F3A", "#050E1C", "#00E5FF"));
+        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        badgeLp.setMargins(0, 0, 0, dp(8));
+        cityBadge.setLayoutParams(badgeLp);
+        rootLayout.addView(cityBadge);
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_vault_shield);
-        logo.setLayoutParams(new LinearLayout.LayoutParams(dp(56), dp(56)));
+        logo.setLayoutParams(new LinearLayout.LayoutParams(dp(54), dp(54)));
         rootLayout.addView(logo);
 
         TextView title = new TextView(this);
         title.setText("SMART ANTI-THEFT PRO");
         title.setTextColor(Color.parseColor("#FFD700"));
-        title.setTextSize(19);
+        title.setTextSize(20);
         title.setTypeface(null, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
+        title.setShadowLayer(12, 0, 0, Color.parseColor("#FFD700"));
         rootLayout.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("GPS PIN & HARDWARE SECURITY SYSTEM");
-        sub.setTextColor(Color.parseColor("#00E5FF"));
+        sub.setText("LIVE SATELLITE PINPOINT & ANTI-TAMPER SYSTEM");
+        sub.setTextColor(Color.parseColor("#E6F1FF"));
         sub.setTextSize(10);
         sub.setTypeface(null, Typeface.BOLD);
         sub.setGravity(Gravity.CENTER);
         sub.setPadding(0, dp(2), 0, dp(12));
         rootLayout.addView(sub);
 
-        if (connectedGmail.isEmpty() || savedUsername.isEmpty() || savedPin.isEmpty()) {
-            showCreateAccountScreen(connectedGmail);
+        // STEP 1: Connect Gmail & Create 4-Digit Security PIN
+        if (connectedGmail.isEmpty() || savedPin.isEmpty()) {
+            showInitialPinSetupScreen(connectedGmail);
             addCompactAdBanner();
             return;
         }
+
+        // STEP 2: PIN Security Gate on App Launch
         if (!isSessionUnlocked) {
-            showLoginGateScreen(connectedGmail, savedUsername, savedPin);
+            showPinGateScreen(connectedGmail, savedPin);
             addCompactAdBanner();
             return;
         }
-        showMainDashboard(connectedGmail, savedUsername, savedPin);
+
+        // STEP 3: Command Center Dashboard (Round button locked until internal setup is 100% ready)
+        showMainDashboard(connectedGmail, savedPin);
         addCompactAdBanner();
     }
 
-    private void showCreateAccountScreen(String connectedGmail) {
+    private void showInitialPinSetupScreen(String connectedGmail) {
         LinearLayout card = makeGlassCard();
         TextView heading = new TextView(this);
-        heading.setText("CREATE SECURITY ACCOUNT");
-        heading.setTextColor(Color.WHITE);
-        heading.setTextSize(14);
+        heading.setText("STEP 1: LINK GMAIL & SET ACCESS PIN");
+        heading.setTextColor(Color.parseColor("#FFD700"));
+        heading.setTextSize(13);
         heading.setTypeface(null, Typeface.BOLD);
         heading.setGravity(Gravity.CENTER);
         heading.setPadding(0, 0, 0, dp(10));
@@ -142,55 +177,63 @@ public class MainActivity extends AppCompatActivity {
         btnGmail.setTextSize(13);
         btnGmail.setTypeface(null, Typeface.BOLD);
         btnGmail.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)));
-        btnGmail.setOnClickListener(v -> gmailPicker.launch(AccountManager.newChooseAccountIntent(null, null, new String[]{"com.google"}, null, null, null, null)));
+        btnGmail.setOnClickListener(v -> gmailPicker.launch(AccountManager.newChooseAccountIntent(
+                null, null, new String[]{"com.google"}, null, null, null, null)));
         card.addView(btnGmail);
 
         tvGmailStatus = new TextView(this);
-        tvGmailStatus.setText(connectedGmail.isEmpty() ? "Select Gmail to receive 5-min Map Pin" : "? " + connectedGmail);
-        tvGmailStatus.setTextColor(connectedGmail.isEmpty() ? Color.parseColor("#8892B0") : Color.parseColor("#00E676"));
+        tvGmailStatus.setText(connectedGmail.isEmpty() ? "Select Gmail to bind this device" : "? " + connectedGmail);
+        tvGmailStatus.setTextColor(connectedGmail.isEmpty() ? Color.parseColor("#B0C4DE") : Color.parseColor("#00E676"));
         tvGmailStatus.setTextSize(11);
         tvGmailStatus.setGravity(Gravity.CENTER);
         tvGmailStatus.setPadding(0, dp(4), 0, dp(10));
         card.addView(tvGmailStatus);
 
-        EditText etUser = makeCompactInput("2. Create Username", InputType.TYPE_CLASS_TEXT);
-        EditText etPass = makeCompactInput("3. Gmail 16-Digit App Password (For Auto Mail)", InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        EditText etPin = makeCompactInput("4. Create 4-Digit Secret Code", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        card.addView(etUser);
-        card.addView(etPass);
+        EditText etPin = makeCompactInput("2. Create 4-Digit Security PIN", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        EditText etConfirmPin = makeCompactInput("3. Confirm 4-Digit Security PIN", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         card.addView(etPin);
+        card.addView(etConfirmPin);
 
-        Button btnCreate = new Button(this);
-        btnCreate.setText("CREATE & ACTIVATE ACCOUNT");
-        btnCreate.setBackground(create3DPill("#FFD700", "#FF6F00", "#FFFFFF"));
-        btnCreate.setTextColor(Color.parseColor("#060D1A"));
-        btnCreate.setTextSize(13);
-        btnCreate.setTypeface(null, Typeface.BOLD);
+        Button btnNext = new Button(this);
+        btnNext.setText("LOCK WITH PIN & ENTER COMMAND CENTER ?");
+        btnNext.setBackground(create3DPill("#FFD700", "#FF6F00", "#FFFFFF"));
+        btnNext.setTextColor(Color.parseColor("#060D1A"));
+        btnNext.setTextSize(12);
+        btnNext.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
         cLp.setMargins(0, dp(8), 0, 0);
-        btnCreate.setLayoutParams(cLp);
+        btnNext.setLayoutParams(cLp);
 
-        btnCreate.setOnClickListener(v -> {
+        btnNext.setOnClickListener(v -> {
             String gm = prefs.getString("sender_gmail", "");
-            String un = etUser.getText().toString().trim();
-            String ap = etPass.getText().toString().replace(" ", "").trim();
             String pn = etPin.getText().toString().trim();
-            if (gm.isEmpty() || un.isEmpty() || pn.length() != 4) {
-                Toast.makeText(this, "Connect Gmail, enter Username & 4-Digit Code!", Toast.LENGTH_LONG).show();
+            String cpn = etConfirmPin.getText().toString().trim();
+
+            if (gm.isEmpty()) {
+                Toast.makeText(this, "Please connect your Gmail ID first!", Toast.LENGTH_SHORT).show();
                 return;
             }
-            prefs.edit().putString("username", un).putString("app_password", ap).putString("master_pin", pn).apply();
+            if (pn.length() != 4) {
+                Toast.makeText(this, "Enter a valid 4-Digit Security PIN!", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!pn.equals(cpn)) {
+                Toast.makeText(this, "Both PINs do not match!", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            prefs.edit().putString("master_pin", pn).apply();
             isSessionUnlocked = true;
             renderScreen();
         });
-        card.addView(btnCreate);
+        card.addView(btnNext);
         rootLayout.addView(card);
     }
 
-    private void showLoginGateScreen(String gmail, String savedUser, String savedPin) {
+    private void showPinGateScreen(String gmail, String savedPin) {
         LinearLayout card = makeGlassCard();
         TextView lockTitle = new TextView(this);
-        lockTitle.setText("SECURITY ACCESS LOGIN");
+        lockTitle.setText("SECURITY PIN REQUIRED");
         lockTitle.setTextColor(Color.parseColor("#FFD700"));
         lockTitle.setTextSize(15);
         lockTitle.setTypeface(null, Typeface.BOLD);
@@ -198,20 +241,18 @@ public class MainActivity extends AppCompatActivity {
         card.addView(lockTitle);
 
         TextView subGmail = new TextView(this);
-        subGmail.setText("Linked ID: " + gmail);
+        subGmail.setText("Bound Account: " + gmail);
         subGmail.setTextColor(Color.parseColor("#64FFDA"));
         subGmail.setTextSize(11);
         subGmail.setGravity(Gravity.CENTER);
         subGmail.setPadding(0, dp(4), 0, dp(14));
         card.addView(subGmail);
 
-        EditText etLoginUser = makeCompactInput("Enter Username", InputType.TYPE_CLASS_TEXT);
-        EditText etLoginPin = makeCompactInput("Enter 4-Digit Secret Code", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        card.addView(etLoginUser);
+        EditText etLoginPin = makeCompactInput("Enter 4-Digit Security PIN", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         card.addView(etLoginPin);
 
         Button btnUnlockApp = new Button(this);
-        btnUnlockApp.setText("UNLOCK DASHBOARD");
+        btnUnlockApp.setText("VERIFY PIN & UNLOCK");
         btnUnlockApp.setBackground(create3DPill("#00E676", "#00695C", "#FFFFFF"));
         btnUnlockApp.setTextColor(Color.WHITE);
         btnUnlockApp.setTextSize(14);
@@ -221,62 +262,164 @@ public class MainActivity extends AppCompatActivity {
         btnUnlockApp.setLayoutParams(uLp);
 
         btnUnlockApp.setOnClickListener(v -> {
-            if (etLoginUser.getText().toString().trim().equalsIgnoreCase(savedUser) && etLoginPin.getText().toString().trim().equals(savedPin)) {
+            if (etLoginPin.getText().toString().trim().equals(savedPin)) {
                 isSessionUnlocked = true;
                 renderScreen();
             } else {
-                Toast.makeText(this, "Invalid Username or Code!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "ACCESS DENIED: Incorrect PIN!", Toast.LENGTH_SHORT).show();
             }
         });
         card.addView(btnUnlockApp);
         rootLayout.addView(card);
     }
 
-    private void showMainDashboard(String gmail, String username, String pin) {
+    private void showMainDashboard(String gmail, String pin) {
+        String savedUsername = prefs.getString("username", "");
+        String savedAppPass = prefs.getString("app_password", "");
+        boolean isSystemConfigured = !gmail.isEmpty() && !savedUsername.isEmpty() && savedAppPass.length() >= 16;
+
         boolean isLifetimeOn = prefs.getBoolean("lifetime_active", false);
-        boolean active = isLifetimeOn && dpm.isAdminActive(adminComponent);
+        boolean active = isSystemConfigured && isLifetimeOn && dpm.isAdminActive(adminComponent);
+
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int circleSize = Math.min(dm.widthPixels / 2, dp(185));
+        int circleSize = Math.min(dm.widthPixels / 2, dp(175));
 
         Button roundMasterBtn = new Button(this);
-        roundMasterBtn.setBackground(create3DRound(active ? "#00E676" : "#FF1744", active ? "#004D40" : "#7F0000", active ? "#64FFDA" : "#FFD700"));
-        roundMasterBtn.setText(active ? "SHIELD ON\n5-MIN PIN\nACTIVE" : "TAP TO\nACTIVATE\nSHIELD");
-        roundMasterBtn.setTextColor(Color.WHITE);
-        roundMasterBtn.setTextSize(16);
+        if (!isSystemConfigured) {
+            roundMasterBtn.setBackground(create3DRound("#37474F", "#102027", "#78909C"));
+            roundMasterBtn.setText("SHIELD LOCKED\nCOMPLETE SETUP\nBELOW FIRST");
+            roundMasterBtn.setTextColor(Color.parseColor("#CFD8DC"));
+            roundMasterBtn.setTextSize(12);
+        } else if (active) {
+            roundMasterBtn.setBackground(create3DRound("#00E676", "#004D40", "#64FFDA"));
+            roundMasterBtn.setText("SHIELD ACTIVE\n5-MIN GPS PIN\nTRANSMITTING");
+            roundMasterBtn.setTextColor(Color.WHITE);
+            roundMasterBtn.setTextSize(14);
+        } else {
+            roundMasterBtn.setBackground(create3DRound("#FF1744", "#7F0000", "#FFD700"));
+            roundMasterBtn.setText("SYSTEM READY\nTAP TO ACTIVATE\nSHIELD");
+            roundMasterBtn.setTextColor(Color.WHITE);
+            roundMasterBtn.setTextSize(13);
+        }
+
         roundMasterBtn.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams roundLp = new LinearLayout.LayoutParams(circleSize, circleSize);
-        roundLp.setMargins(0, dp(4), 0, dp(16));
+        roundLp.setMargins(0, dp(2), 0, dp(12));
         roundMasterBtn.setLayoutParams(roundLp);
+
         roundMasterBtn.setOnClickListener(v -> {
-            if (!active) activateLifetimeSystem();
-            else Toast.makeText(this, "Auto 5-Min GPS Pin Active on " + gmail, Toast.LENGTH_SHORT).show();
+            if (!isSystemConfigured) {
+                Toast.makeText(this, "Complete Officer Name & 16-Digit Google Code below first!", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (!active) {
+                activateLifetimeSystem();
+            } else {
+                Toast.makeText(this, "Live 5-Min GPS Pin Active on " + gmail, Toast.LENGTH_SHORT).show();
+            }
         });
         rootLayout.addView(roundMasterBtn);
 
+        // Internal Configuration Card (Required before round button unlocks)
+        LinearLayout configCard = makeGlassCard();
+        TextView cfgTitle = new TextView(this);
+        cfgTitle.setText(isSystemConfigured
+                ? "? COMMAND CONFIGURATION VERIFIED"
+                : "? COMPLETE SETUP TO UNLOCK SHIELD BUTTON");
+        cfgTitle.setTextColor(isSystemConfigured ? Color.parseColor("#00E676") : Color.parseColor("#FFD700"));
+        cfgTitle.setTextSize(12);
+        cfgTitle.setTypeface(null, Typeface.BOLD);
+        cfgTitle.setGravity(Gravity.CENTER);
+        cfgTitle.setPadding(0, 0, 0, dp(6));
+        configCard.addView(cfgTitle);
+
+        EditText etUser = makeCompactInput("Officer / Owner Full Name", InputType.TYPE_CLASS_TEXT);
+        if (!savedUsername.isEmpty()) etUser.setText(savedUsername);
+        configCard.addView(etUser);
+
+        Button btnGetCode = new Button(this);
+        btnGetCode.setBackground(create3DPill("#64FFDA", "#004D40", "#FFFFFF"));
+        btnGetCode.setText("GET 16-DIGIT GOOGLE DISPATCH CODE");
+        btnGetCode.setTextColor(Color.parseColor("#060D1A"));
+        btnGetCode.setTextSize(11);
+        btnGetCode.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams gcLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
+        gcLp.setMargins(0, dp(2), 0, dp(4));
+        btnGetCode.setLayoutParams(gcLp);
+        btnGetCode.setOnClickListener(v -> {
+            Toast.makeText(this, "Copy 16-Digit Code for " + gmail + " & paste below!", Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://myaccount.google.com/apppasswords")));
+            } catch (Exception e) {
+                Toast.makeText(this, "Open myaccount.google.com/apppasswords in browser", Toast.LENGTH_LONG).show();
+            }
+        });
+        configCard.addView(btnGetCode);
+
+        EditText etPass = makeCompactInput("Paste 16-Digit Google Code Here", InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if (!savedAppPass.isEmpty()) etPass.setText(savedAppPass);
+        configCard.addView(etPass);
+
+        Button btnSaveConfig = new Button(this);
+        btnSaveConfig.setText(isSystemConfigured ? "UPDATE & VERIFY CONFIGURATION" : "SAVE & UNLOCK MASTER SHIELD");
+        btnSaveConfig.setBackground(create3DPill("#00E5FF", "#006064", "#FFFFFF"));
+        btnSaveConfig.setTextColor(Color.parseColor("#060D1A"));
+        btnSaveConfig.setTextSize(12);
+        btnSaveConfig.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        svLp.setMargins(0, dp(4), 0, 0);
+        btnSaveConfig.setLayoutParams(svLp);
+
+        btnSaveConfig.setOnClickListener(v -> {
+            String un = etUser.getText().toString().trim();
+            String ap = etPass.getText().toString().replace(" ", "").trim();
+            if (un.isEmpty()) {
+                Toast.makeText(this, "Enter Officer / Owner Name!", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (ap.length() < 16) {
+                Toast.makeText(this, "Enter valid 16-Digit Google App Password!", Toast.LENGTH_LONG).show();
+                return;
+            }
+            prefs.edit().putString("username", un).putString("app_password", ap).apply();
+            Toast.makeText(this, "Configuration Verified! Round Shield Unlocked.", Toast.LENGTH_SHORT).show();
+            renderScreen();
+        });
+        configCard.addView(btnSaveConfig);
+        rootLayout.addView(configCard);
+
         Button btnTray = new Button(this);
         btnTray.setBackground(create3DPill("#FFC107", "#E65100", "#FFF9C4"));
-        btnTray.setText("SIM TRAY EJECT (OPEN KUNDI)");
+        btnTray.setText("SIM TRAY EJECT (HARDWARE LOCK)");
         btnTray.setTextColor(Color.parseColor("#060D1A"));
-        btnTray.setTextSize(13);
+        btnTray.setTextSize(12);
         btnTray.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams trayLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
-        trayLp.setMargins(0, 0, 0, dp(12));
+        LinearLayout.LayoutParams trayLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+        trayLp.setMargins(0, dp(10), 0, dp(10));
         btnTray.setLayoutParams(trayLp);
         btnTray.setOnClickListener(v -> showTrayEjectDialog(pin));
         rootLayout.addView(btnTray);
 
         TextView infoBox = new TextView(this);
-        infoBox.setText("? USER: " + username + "  |  SHIELD: " + (active ? "24/7 ON" : "OFF") + "\n? AUTO 5-MIN MAP PIN: " + gmail);
+        infoBox.setText(
+                "? GMAIL: " + gmail + " (" + (isSystemConfigured ? "READY" : "PENDING") + ")\n" +
+                "? SHIELD STATUS: " + (active ? "24/7 ARMED (PESHAWAR HQ)" : "STANDBY")
+        );
         infoBox.setTextColor(Color.parseColor("#E6F1FF"));
-        infoBox.setTextSize(11);
-        infoBox.setPadding(dp(14), dp(10), dp(14), dp(10));
-        infoBox.setBackground(create3DPill("#0F2342", "#071224", "#00E5FF"));
-        infoBox.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        infoBox.setTextSize(10);
+        infoBox.setPadding(dp(14), dp(8), dp(14), dp(8));
+        infoBox.setBackground(create3DPill("#0D213F", "#061021", "#00E5FF"));
+        infoBox.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         rootLayout.addView(infoBox);
     }
 
     private void activateLifetimeSystem() {
-        ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 101);
+        ActivityCompat.requestPermissions(this, new String[]{
+                Manifest.permission.CAMERA,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+        }, 101);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
@@ -295,7 +438,7 @@ public class MainActivity extends AppCompatActivity {
         if (!dpm.isAdminActive(adminComponent)) {
             Intent intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
             intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent);
-            intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Lifetime GPS Pin & Hardware Shield");
+            intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Peshawar Anti-Theft GPS & Hardware Shield");
             startActivity(intent);
         }
         AdminReceiver.applyEnterpriseLocks(this);
@@ -305,15 +448,15 @@ public class MainActivity extends AppCompatActivity {
     private void showTrayEjectDialog(String savedPin) {
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        input.setHint("Enter 4-Digit Code");
+        input.setHint("Enter 4-Digit Security PIN");
         new AlertDialog.Builder(this)
-                .setTitle("SIM TRAY EJECT")
-                .setMessage("Enter 4-Digit Secret Code to open SIM Tray Kundi:")
+                .setTitle("SIM TRAY HARDWARE EJECT")
+                .setMessage("Enter 4-Digit PIN to release SIM Tray Lock:")
                 .setView(input)
                 .setPositiveButton("EJECT", (d, w) -> {
                     if (input.getText().toString().equals(savedPin)) triggerNitinolPulse();
                     else {
-                        Toast.makeText(this, "WRONG CODE! Device Locked!", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "UNAUTHORIZED PIN! Device Locked!", Toast.LENGTH_LONG).show();
                         if (dpm.isAdminActive(adminComponent)) dpm.lockNow();
                     }
                 })
@@ -325,7 +468,7 @@ public class MainActivity extends AppCompatActivity {
         UsbManager usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
         HashMap<String, UsbDevice> devices = usbManager.getDeviceList();
         if (devices.isEmpty()) {
-            Toast.makeText(this, "CODE OK! Connect Nitinol Type-C Plug to open Tray.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "PIN VERIFIED! Connect Nitinol Type-C Actuator to eject SIM Tray.", Toast.LENGTH_LONG).show();
             return;
         }
         for (UsbDevice device : devices.values()) {
@@ -334,7 +477,7 @@ public class MainActivity extends AppCompatActivity {
                 if (conn != null) {
                     conn.controlTransfer(0x40, 0x01, 1, 0, null, 0, 1000);
                     new Handler(Looper.getMainLooper()).postDelayed(conn::close, 1000);
-                    Toast.makeText(this, "5V PULSE SENT — SIM TRAY OPENED!", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "5V ACTUATOR PULSE SENT — SIM TRAY RELEASED!", Toast.LENGTH_LONG).show();
                 }
             }
         }
@@ -344,8 +487,9 @@ public class MainActivity extends AppCompatActivity {
         AdView adView = new AdView(this);
         adView.setAdSize(AdSize.BANNER);
         adView.setAdUnitId("ca-app-pub-3940256099942544/6300978111");
-        LinearLayout.LayoutParams adLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        adLp.setMargins(0, dp(12), 0, 0);
+        LinearLayout.LayoutParams adLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        adLp.setMargins(0, dp(10), 0, 0);
         adLp.gravity = Gravity.CENTER_HORIZONTAL;
         adView.setLayoutParams(adLp);
         adView.loadAd(new AdRequest.Builder().build());
@@ -355,9 +499,10 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout makeGlassCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(create3DPill("#0D1B33", "#071020", "#00E5FF"));
-        card.setPadding(dp(16), dp(14), dp(16), dp(16));
-        card.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        card.setBackground(create3DPill("#D90A192F", "#E6050D1A", "#00E5FF"));
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         return card;
     }
 
@@ -366,12 +511,12 @@ public class MainActivity extends AppCompatActivity {
         et.setHint(hint);
         et.setHintTextColor(Color.parseColor("#8892B0"));
         et.setTextColor(Color.WHITE);
-        et.setTextSize(13);
+        et.setTextSize(12);
         et.setInputType(type);
-        et.setPadding(dp(14), dp(10), dp(14), dp(10));
+        et.setPadding(dp(12), dp(8), dp(12), dp(8));
         et.setBackground(create3DPill("#13274A", "#0A1529", "#3B5998"));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
-        lp.setMargins(0, dp(4), 0, dp(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        lp.setMargins(0, dp(3), 0, dp(5));
         et.setLayoutParams(lp);
         return et;
     }
@@ -380,7 +525,9 @@ public class MainActivity extends AppCompatActivity {
         GradientDrawable shadow = new GradientDrawable();
         shadow.setShape(GradientDrawable.OVAL);
         shadow.setColor(Color.parseColor(bottomColor));
-        GradientDrawable face = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor(topColor), Color.parseColor(bottomColor)});
+        GradientDrawable face = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor(topColor), Color.parseColor(bottomColor)});
         face.setShape(GradientDrawable.OVAL);
         face.setStroke(dp(4), Color.parseColor(borderColor));
         LayerDrawable layer = new LayerDrawable(new GradientDrawable[]{shadow, face});
@@ -393,7 +540,9 @@ public class MainActivity extends AppCompatActivity {
         shadow.setShape(GradientDrawable.RECTANGLE);
         shadow.setCornerRadius(dp(16));
         shadow.setColor(Color.parseColor(bottomColor));
-        GradientDrawable face = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.parseColor(topColor), Color.parseColor(bottomColor)});
+        GradientDrawable face = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor(topColor), Color.parseColor(bottomColor)});
         face.setShape(GradientDrawable.RECTANGLE);
         face.setCornerRadius(dp(16));
         face.setStroke(dp(2), Color.parseColor(borderColor));
@@ -415,5 +564,83 @@ public class MainActivity extends AppCompatActivity {
             else startService(serviceIntent);
         }
         renderScreen();
+    }
+
+    private static class PeshawarCommandBackground extends Drawable {
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            int w = getBounds().width();
+            int h = getBounds().height();
+            if (w <= 0 || h <= 0) return;
+
+            Paint bgPaint = new Paint();
+            bgPaint.setShader(new LinearGradient(0, 0, 0, h,
+                    Color.parseColor("#040B16"), Color.parseColor("#0A1E38"), Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, bgPaint);
+
+            Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            gridPaint.setColor(Color.parseColor("#1400E5FF"));
+            gridPaint.setStrokeWidth(2f);
+            int step = Math.max(w / 10, 60);
+            for (int x = 0; x < w; x += step) canvas.drawLine(x, 0, x, h, gridPaint);
+            for (int y = 0; y < h; y += step) canvas.drawLine(0, y, w, y, gridPaint);
+
+            Paint radarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            radarPaint.setStyle(Paint.Style.STROKE);
+            radarPaint.setColor(Color.parseColor("#1AFFD700"));
+            radarPaint.setStrokeWidth(3f);
+            float cx = w * 0.5f;
+            float cy = h * 0.42f;
+            canvas.drawCircle(cx, cy, w * 0.35f, radarPaint);
+            canvas.drawCircle(cx, cy, w * 0.52f, radarPaint);
+
+            float baseY = h * 0.90f;
+            float archH = h * 0.24f;
+            float archW = w * 0.68f;
+            float left = (w - archW) / 2f;
+            float right = left + archW;
+
+            Paint monumentFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            monumentFill.setColor(Color.parseColor("#26FFD700"));
+            monumentFill.setStyle(Paint.Style.FILL);
+
+            Paint monumentStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            monumentStroke.setColor(Color.parseColor("#55FFD700"));
+            monumentStroke.setStyle(Paint.Style.STROKE);
+            monumentStroke.setStrokeWidth(4f);
+
+            Path khyber = new Path();
+            khyber.moveTo(left, baseY);
+            khyber.lineTo(left + archW * 0.08f, baseY - archH * 0.85f);
+            khyber.lineTo(left + archW * 0.28f, baseY - archH * 0.85f);
+            khyber.lineTo(left + archW * 0.30f, baseY - archH);
+            khyber.lineTo(right - archW * 0.30f, baseY - archH);
+            khyber.lineTo(right - archW * 0.28f, baseY - archH * 0.85f);
+            khyber.lineTo(right - archW * 0.08f, baseY - archH * 0.85f);
+            khyber.lineTo(right, baseY);
+            khyber.lineTo(right - archW * 0.32f, baseY);
+            khyber.lineTo(right - archW * 0.32f, baseY - archH * 0.45f);
+            khyber.quadTo(cx, baseY - archH * 0.68f, left + archW * 0.32f, baseY - archH * 0.45f);
+            khyber.lineTo(left + archW * 0.32f, baseY);
+            khyber.close();
+
+            canvas.drawPath(khyber, monumentFill);
+            canvas.drawPath(khyber, monumentStroke);
+
+            Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            textPaint.setColor(Color.parseColor("#4464FFDA"));
+            textPaint.setTextSize(Math.max(w * 0.028f, 22f));
+            textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText("BAB-E-KHYBER • PESHAWAR POLICE & CITIZEN SHIELD", cx, baseY + dpPx(w, 18), textPaint);
+        }
+
+        private float dpPx(int w, int v) {
+            return (w / 360f) * v;
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 }
