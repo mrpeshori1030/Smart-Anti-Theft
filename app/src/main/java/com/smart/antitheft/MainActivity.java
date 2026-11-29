@@ -296,3 +296,27 @@ public class MainActivity extends AppCompatActivity {
         btnTray.setTextColor(Color.parseColor("#060D1A"));
         btnTray.setTextSize(13);
         btnTray.setTypeface(null, Typeface.BOLD);
+        btnTray.setElevation(14f);
+        LinearLayout.LayoutParams trayLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        trayLp.setMargins(0, 0, 0, dp(12));
+        btnTray.setLayoutParams(trayLp);
+        btnTray.setOnClickListener(v -> showTrayEjectDialog(pin));
+        rootLayout.addView(btnTray);
+
+        TextView infoBox = new TextView(this);
+        infoBox.setText(
+                "● USER: " + username + "  |  SHIELD: " + (active ? "24/7 ON" : "OFF") + "\n" +
+                "● AUTO 5-MIN MAP PIN: " + gmail
+        );
+        infoBox.setTextColor(Color.parseColor("#E6F1FF"));
+        infoBox.setTextSize(11);
+        infoBox.setPadding(dp(14), dp(10), dp(14), dp(10));
+        infoBox.setBackground(create3DPill("#0F2342", "#071224", "#00E5FF"));
+        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        infoBox.setLayoutParams(infoLp);
+        rootLayout.addView(infoBox);
+    }
+
+    private void activateLifetime
