@@ -26,7 +26,7 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713" />
 
-        <!-- Main Activity (Stays active in Settings -> Apps & Dialer Secret Code) -->
+        <!-- Sirf Settings -> Apps aur Secret Code se khulegi -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -37,10 +37,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Launcher Alias (Can be hidden from Home Screen with 1 tap) -->
+        <!-- Install hote hi Desktop (Home Screen) par icon nahi dikhega -->
         <activity-alias
             android:name=".LauncherAlias"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_vault_shield"
             android:label="Smart Anti-Theft Pro"
@@ -92,7 +92,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Secret Dialer Code (*#7860#) to open hidden app -->
+        <!-- Secret Dialer Code (*#7860#) se app kholne ke liye -->
         <receiver
             android:name=".SecretCodeReceiver"
             android:enabled="true"
