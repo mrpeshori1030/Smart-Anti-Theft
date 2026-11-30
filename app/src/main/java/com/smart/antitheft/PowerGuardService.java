@@ -1,4 +1,4 @@
-\\\\\package com.smart.antitheft;
+package com.smart.antitheft;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
