@@ -99,7 +99,6 @@ public class MainActivity extends AppCompatActivity {
 
         handleLockIntent(getIntent());
 
-        // Block Back Button when PIN Lock is active
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -177,7 +176,6 @@ public class MainActivity extends AppCompatActivity {
         String savedPass = prefs.getString("app_password", "");
         boolean isConfigured = isAppConfigured();
 
-        // Top Peshawar Official Header Badge
         TextView cityBadge = new TextView(this);
         cityBadge.setText("PESHAWAR • KHYBER PAKHTUNKHWA SECURITY COMMAND");
         cityBadge.setTextColor(Color.parseColor("#64FFDA"));
@@ -231,9 +229,6 @@ public class MainActivity extends AppCompatActivity {
         addCompactAdBanner();
     }
 
-    // =========================================================================
-    // 1. ONE-TIME SETUP WIZARD (CLEAN & RESPONSIVE)
-    // =========================================================================
     private void showUnifiedSetupWizard(String gmail, String pin, String user, String pass) {
         LinearLayout card = makeGlassCard();
 
@@ -343,9 +338,6 @@ public class MainActivity extends AppCompatActivity {
         rootLayout.addView(card);
     }
 
-    // =========================================================================
-    // 2. CONFIRM PIN LOCK SCREEN (ON POWER OFF / RESTART / APP OPEN)
-    // =========================================================================
     private void showPinGateScreen(String gmail, String savedPin) {
         LinearLayout card = makeGlassCard();
 
@@ -396,9 +388,6 @@ public class MainActivity extends AppCompatActivity {
         rootLayout.addView(card);
     }
 
-    // =========================================================================
-    // 3. SINGLE 3D GOL BUTTON + LIVE TELEMETRY (FITS ALL SCREENS)
-    // =========================================================================
     private void showSingleOrbCommandCenter(String gmail, String user, String pin) {
         boolean isLifetimeOn = prefs.getBoolean("lifetime_active", false);
         boolean isAdminOn = dpm.isAdminActive(adminComponent);
@@ -408,7 +397,6 @@ public class MainActivity extends AppCompatActivity {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int orbSize = Math.min((int) (dm.widthPixels * 0.54), dp(205));
 
-        // SINGLE MASTER 3D ROUND BUTTON
         Button masterOrbBtn = new Button(this);
         if (isFullyArmed) {
             masterOrbBtn.setBackground(create3DRound("#00E676", "#003D33", "#64FFDA"));
@@ -456,7 +444,6 @@ public class MainActivity extends AppCompatActivity {
         });
         rootLayout.addView(masterOrbBtn);
 
-        // COMPACT TELEMETRY CARD
         LinearLayout detailCard = makeGlassCard();
 
         TextView detailHeader = new TextView(this);
@@ -711,9 +698,6 @@ public class MainActivity extends AppCompatActivity {
         renderScreen();
     }
 
-    // =========================================================================
-    // 3D REALISTIC BAB-E-KHYBER & PESHAWAR COMMAND BACKGROUND
-    // =========================================================================
     private static class RealisticPeshawarBackground extends Drawable {
         @Override
         public void draw(@NonNull Canvas canvas) {
@@ -723,21 +707,18 @@ public class MainActivity extends AppCompatActivity {
 
             float cx = w * 0.5f;
 
-            // 1. Night Sky & Golden Horizon Glow behind Bab-e-Khyber
             Paint skyPaint = new Paint();
             skyPaint.setShader(new LinearGradient(0, 0, 0, h,
                     new int[]{Color.parseColor("#030914"), Color.parseColor("#0A1D37"), Color.parseColor("#182838")},
                     new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, skyPaint);
 
-            // Warm Floodlight Glow behind the Monument
             Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             glowPaint.setShader(new RadialGradient(cx, h * 0.78f, w * 0.65f,
                     new int[]{Color.parseColor("#44FFB300"), Color.parseColor("#15FF6F00"), Color.TRANSPARENT},
                     null, Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, h * 0.78f, w * 0.65f, glowPaint);
 
-            // 2. Distant Khyber Hills Silhouette
             Paint hillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             hillPaint.setColor(Color.parseColor("#081322"));
             Path hills = new Path();
@@ -749,7 +730,6 @@ public class MainActivity extends AppCompatActivity {
             hills.close();
             canvas.drawPath(hills, hillPaint);
 
-            // 3. Jamrud Road Perspective Ground
             float baseY = h * 0.88f;
             Paint groundPaint = new Paint();
             groundPaint.setShader(new LinearGradient(0, baseY, 0, h,
@@ -766,13 +746,11 @@ public class MainActivity extends AppCompatActivity {
             road.close();
             canvas.drawPath(road, roadPaint);
 
-            // 4. 3D Realistic Stonework Bab-e-Khyber Monument
             float archH = h * 0.26f;
             float archW = w * 0.76f;
             float left = (w - archW) / 2f;
             float right = left + archW;
 
-            // Main Sandstone Body with 3D Lighting Gradient
             Paint stonePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             stonePaint.setShader(new LinearGradient(left, baseY - archH, right, baseY,
                     new int[]{Color.parseColor("#6D5438"), Color.parseColor("#8D6E49"), Color.parseColor("#4E3A24")},
@@ -790,7 +768,6 @@ public class MainActivity extends AppCompatActivity {
             monument.close();
             canvas.drawPath(monument, stonePaint);
 
-            // 3D Stone Mortar Lines & Battlements (Burjiyan)
             Paint mortarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             mortarPaint.setColor(Color.parseColor("#332211"));
             mortarPaint.setStrokeWidth(2f);
@@ -799,7 +776,6 @@ public class MainActivity extends AppCompatActivity {
                 canvas.drawLine(left + archW * 0.05f, rowY, right - archW * 0.05f, rowY, mortarPaint);
             }
 
-            // Battlements on Top Crown
             Paint crownPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             crownPaint.setColor(Color.parseColor("#A18056"));
             float crownTop = baseY - archH;
@@ -812,7 +788,6 @@ public class MainActivity extends AppCompatActivity {
                 canvas.drawRect(mx, crownTop - dpPx(w, 6), mx + stepW, crownTop, crownPaint);
             }
 
-            // Deep 3D Pointed Khyber Arch Tunnel
             Paint archTunnel = new Paint(Paint.ANTI_ALIAS_FLAG);
             archTunnel.setShader(new LinearGradient(0, baseY - archH * 0.65f, 0, baseY,
                     Color.parseColor("#040812"), Color.parseColor("#182A44"), Shader.TileMode.CLAMP));
@@ -825,14 +800,12 @@ public class MainActivity extends AppCompatActivity {
             archOpening.close();
             canvas.drawPath(archOpening, archTunnel);
 
-            // Golden Arch Rim Highlight
             Paint goldRim = new Paint(Paint.ANTI_ALIAS_FLAG);
             goldRim.setStyle(Paint.Style.STROKE);
             goldRim.setColor(Color.parseColor("#FFD54F"));
             goldRim.setStrokeWidth(3f);
             canvas.drawPath(archOpening, goldRim);
 
-            // Official Peshawar Plaque Below Monument
             Paint plaquePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             plaquePaint.setColor(Color.parseColor("#CC071526"));
             float pW = w * 0.78f;
