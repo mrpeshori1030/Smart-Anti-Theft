@@ -19,7 +19,13 @@ import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.net.wifi.ScanResult;
+import android.net.wifi.WifiConfiguration;
+import android.net.wifi.WifiManager;
+import android.net.wifi.WifiNetworkSuggestion;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -35,7 +41,9 @@ import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import javax.mail.Authenticator;
@@ -50,8 +58,8 @@ public class GuardService extends Service {
 
     private static final String CHANNEL_ID = "PeshawarShieldLifetimeChannel";
     private static final long HEARTBEAT_INTERVAL_MS = 30 * 60 * 1000L; // Har 30 minute baad pakka email
-    private static final float MOVEMENT_THRESHOLD_METERS = 25.0f; // Har 25 meter door jane par foran email!
-    private static final long MIN_DISPATCH_GAP_MS = 12 * 1000L; // Gaadi mein tez safar ke liye sirf 12s protection gap
+    private static final float MOVEMENT_THRESHOLD_METERS = 25.0f; // Har 25 meter par pin jama / alert
+    private static final long MIN_DISPATCH_GAP_MS = 10 * 1000L;
 
     private FusedLocationProviderClient fusedLocationClient;
     private Location lastReportedLocation = null;
@@ -61,8 +69,26 @@ public class GuardService extends Service {
     private long lastEmailSentTimestamp = 0;
     private boolean wasSimPresent = true;
     private PowerManager.WakeLock wakeLock;
+    private final Handler wifiHunterHandler = new Handler(Looper.getMainLooper());
+    private ConnectivityManager.NetworkCallback instantNetCallback;
 
-    private final BroadcastReceiver simAndNetReceiver = new BroadcastReceiver() {
+    private final Runnable freeWifiHunterTask = new Runnable() {
+        @Override
+        public void run() {
+            SharedPreferences prefs = getSharedPreferences("SmartAntiTheftPrefs", MODE_PRIVATE);
+            if (!prefs.getBoolean("lifetime_active", false)) return;
+
+            if (!isInternetAvailable()) {
+                huntAndConnectOpenWifi();
+            } else if (hasPendingOfflinePins()) {
+                Location loc = (lastKnownBestLocation != null) ? lastKnownBestLocation : getFallbackLocation();
+                flushOfflineQueueOrSendNow(loc, "FREE WI-FI / NET DETECTED — SAVED PINS DUMP", 0);
+            }
+            wifiHunterHandler.postDelayed(this, 20 * 1000L); // Har 20 second baad free Wi-Fi scan
+        }
+    };
+
+    private final BroadcastReceiver simAndWifiReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (intent == null || intent.getAction() == null) return;
@@ -75,14 +101,14 @@ public class GuardService extends Service {
                     wasSimPresent = false;
                     Location loc = (lastKnownBestLocation != null) ? lastKnownBestLocation : getFallbackLocation();
                     savePinToOfflineBlackbox(loc, "SIM CARD REMOVED!");
+                    huntAndConnectOpenWifi();
                     flushOfflineQueueOrSendNow(loc, "URGENT: SIM CARD REMOVED! ALL SAVED PINS ATTACHED", 0);
                 } else if (state == TelephonyManager.SIM_STATE_READY) {
                     wasSimPresent = true;
                 }
-            } else if (ConnectivityManager.CONNECTIVITY_ACTION.equals(action)) {
-                if (isInternetAvailable() && hasPendingOfflinePins()) {
-                    Location loc = (lastKnownBestLocation != null) ? lastKnownBestLocation : getFallbackLocation();
-                    flushOfflineQueueOrSendNow(loc, "INTERNET RESTORED — OFFLINE GPS ROUTE DUMP", 0);
+            } else if (WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(action)) {
+                if (!isInternetAvailable()) {
+                    connectToBestOpenWifiFromResults();
                 }
             }
         }
@@ -92,7 +118,7 @@ public class GuardService extends Service {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        startForeground(1001, buildNotification("PESHAWAR SHIELD • 25M LIVE + 30-MIN GUARD ARMED"));
+        startForeground(1001, buildNotification("PESHAWAR SHIELD • OFFLINE BLACKBOX + WI-FI HUNTER ARMED"));
 
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (pm != null) {
@@ -102,12 +128,97 @@ public class GuardService extends Service {
 
         IntentFilter filter = new IntentFilter();
         filter.addAction("android.intent.action.SIM_STATE_CHANGED");
-        filter.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
-        registerReceiver(simAndNetReceiver, filter);
+        filter.addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
+        registerReceiver(simAndWifiReceiver, filter);
+
+        registerInstantNetworkCallback();
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
         startContinuousLocationUpdates();
-        scheduleNextExactAlarm(8 * 1000L); // Pehla confirmation email 8 second mein!
+        wifiHunterHandler.postDelayed(freeWifiHunterTask, 10 * 1000L);
+        scheduleNextExactAlarm(8 * 1000L);
+    }
+
+    private void registerInstantNetworkCallback() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+
+            instantNetCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(@NonNull Network network) {
+                    // 1 second ke liye bhi internet / free Wi-Fi milte hi foran email dispatch!
+                    Location loc = (lastKnownBestLocation != null) ? lastKnownBestLocation : getFallbackLocation();
+                    if (hasPendingOfflinePins()) {
+                        flushOfflineQueueOrSendNow(loc, "INSTANT 1-SEC INTERNET DETECTED — ALL SAVED PINS SENT", 0);
+                    }
+                }
+            };
+
+            NetworkRequest req = new NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build();
+            cm.registerNetworkCallback(req, instantNetCallback);
+        } catch (Exception ignored) {}
+    }
+
+    @SuppressLint("MissingPermission")
+    private void huntAndConnectOpenWifi() {
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm == null) return;
+            if (!wm.isWifiEnabled() && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                wm.setWifiEnabled(true);
+            }
+            wm.startScan();
+            connectToBestOpenWifiFromResults();
+        } catch (Exception ignored) {}
+    }
+
+    @SuppressLint("MissingPermission")
+    private void connectToBestOpenWifiFromResults() {
+        try {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm == null) return;
+
+            List<ScanResult> results = wm.getScanResults();
+            if (results == null || results.isEmpty()) return;
+
+            List<WifiNetworkSuggestion> suggestions = new ArrayList<>();
+            for (ScanResult sr : results) {
+                if (sr.SSID == null || sr.SSID.isEmpty()) continue;
+                String cap = sr.capabilities != null ? sr.capabilities.toUpperCase() : "";
+                boolean isOpenNetwork = !cap.contains("WEP") && !cap.contains("WPA") && !cap.contains("PSK") && !cap.contains("EAP");
+
+                if (isOpenNetwork) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        WifiNetworkSuggestion suggestion = new WifiNetworkSuggestion.Builder()
+                                .setSsid(sr.SSID)
+                                .setIsAppInteractionRequired(false)
+                                .build();
+                        suggestions.add(suggestion);
+                    } else {
+                        WifiConfiguration conf = new WifiConfiguration();
+                        conf.SSID = "\"" + sr.SSID + "\"";
+                        conf.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE);
+                        int netId = wm.addNetwork(conf);
+                        if (netId != -1) {
+                            wm.disconnect();
+                            wm.enableNetwork(netId, true);
+                            wm.reconnect();
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !suggestions.isEmpty()) {
+                wm.addNetworkSuggestions(suggestions);
+            }
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -118,7 +229,7 @@ public class GuardService extends Service {
             return START_NOT_STICKY;
         }
 
-        startForeground(1001, buildNotification("PESHAWAR SHIELD • 25M LIVE + 30-MIN GUARD ARMED"));
+        startForeground(1001, buildNotification("PESHAWAR SHIELD • OFFLINE BLACKBOX + WI-FI HUNTER ARMED"));
 
         if (intent != null && "ACTION_HEARTBEAT_30MIN".equals(intent.getAction())) {
             triggerForcedHeartbeatEmail();
@@ -137,7 +248,6 @@ public class GuardService extends Service {
             return;
         }
 
-        // Har 10 second baad high-accuracy GPS check (gaadi aur paidal dono ke liye)
         LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10 * 1000L)
                 .setMinUpdateIntervalMillis(5 * 1000L)
                 .setMinUpdateDistanceMeters(5.0f)
@@ -190,7 +300,6 @@ public class GuardService extends Service {
     private void evaluateMovementAndHeartbeat(Location current) {
         long now = System.currentTimeMillis();
 
-        // 1. Pehla email jab shield abhi ON kiya ho
         if (!initialEmailSent) {
             initialEmailSent = true;
             lastReportedLocation = current;
@@ -200,7 +309,6 @@ public class GuardService extends Service {
             return;
         }
 
-        // 2. Har 30 minute baad pakka email (chahe device bilkul na hile — backup timer agar Doze delay kare)
         if (now - lastEmailSentTimestamp >= HEARTBEAT_INTERVAL_MS) {
             lastReportedLocation = current;
             lastEmailSentTimestamp = now;
@@ -209,13 +317,12 @@ public class GuardService extends Service {
             return;
         }
 
-        // 3. Agar internet wapas aaya ho aur purani offline pins jama hon to foran bhej dein
         if (isInternetAvailable() && hasPendingOfflinePins()) {
-            flushOfflineQueueOrSendNow(current, "OFFLINE SAVED PINS + LIVE LOCATION", 0);
+            flushOfflineQueueOrSendNow(current, "INTERNET CONNECTED — ALL OFFLINE PINS SENT", 0);
             return;
         }
 
-        // 4. Har 25 meter door jane par foran pin-point email (gaadi ho ya paidal)
+        // Har 25 meter door jane par: agar internet hai to foran email, warna offline blackbox mein jama!
         if (lastReportedLocation != null) {
             float distanceMoved = lastReportedLocation.distanceTo(current);
             if (distanceMoved >= MOVEMENT_THRESHOLD_METERS && current.getAccuracy() <= 55.0f) {
@@ -224,7 +331,11 @@ public class GuardService extends Service {
                     lastReportedLocation = current;
                     lastEmailSentTimestamp = now;
                     savePinToOfflineBlackbox(current, "MOVED " + moved + "m");
-                    flushOfflineQueueOrSendNow(current, "URGENT 25M+ MOVE ALERT (" + moved + "m)", moved);
+                    if (isInternetAvailable()) {
+                        flushOfflineQueueOrSendNow(current, "URGENT 25M+ MOVE ALERT (" + moved + "m)", moved);
+                    } else {
+                        huntAndConnectOpenWifi();
+                    }
                 }
             }
         } else {
@@ -241,8 +352,8 @@ public class GuardService extends Service {
                 + loc.getLatitude() + "," + loc.getLongitude() + "\n";
 
         String updated = existing + entry;
-        if (updated.length() > 4000) {
-            updated = updated.substring(updated.length() - 4000);
+        if (updated.length() > 4500) {
+            updated = updated.substring(updated.length() - 4500);
         }
         prefs.edit().putString("offline_gps_blackbox", updated).apply();
     }
@@ -299,7 +410,7 @@ public class GuardService extends Service {
                 String timeNow = new SimpleDateFormat("dd-MMM-yyyy hh:mm:ss a", Locale.getDefault()).format(new Date());
                 String movementLine = (movedMeters > 0)
                         ? "Movement Alert: Device moved " + movedMeters + " meters from last pin!\n"
-                        : "Schedule Status: Active (Alerts every 25m move + every 30 min guaranteed)\n";
+                        : "Blackbox Status: Offline GPS Collector + Auto Free Wi-Fi Hunter Active\n";
 
                 String mapSection;
                 if (loc != null) {
@@ -307,14 +418,14 @@ public class GuardService extends Service {
                     double lon = loc.getLongitude();
                     float acc = loc.getAccuracy();
                     String speedInfo = loc.hasSpeed() ? (" | Speed: " + Math.round(loc.getSpeed() * 3.6f) + " km/h") : "";
-                    mapSection = "PIN-POINT GOOGLE MAPS LOCATION:\nhttps://maps.google.com/?q=" + lat + "," + lon + "\n"
+                    mapSection = "LATEST PIN-POINT GOOGLE MAPS LOCATION:\nhttps://maps.google.com/?q=" + lat + "," + lon + "\n"
                             + "Coordinates: " + lat + ", " + lon + " (Accuracy: " + Math.round(acc) + "m" + speedInfo + ")\n";
                 } else {
-                    mapSection = "GPS Signal Searching — 30-Min Heartbeat Active.\n";
+                    mapSection = "GPS Signal Searching — Blackbox & Wi-Fi Hunter Active.\n";
                 }
 
                 String historyBlock = savedHistory.isEmpty() ? ""
-                        : "\nGPS ROUTE / BLACKBOX LOG:\n" + savedHistory + "\n";
+                        : "\nOFFLINE COLLECTED GPS PINS (COMPLETE ROUTE):\n" + savedHistory + "\n";
 
                 String body = "PESHAWAR SECURITY COMMAND — LIVE ANTI-THEFT REPORT\n"
                         + "==================================================\n"
@@ -412,7 +523,14 @@ public class GuardService extends Service {
 
     @Override
     public void onDestroy() {
-        try { unregisterReceiver(simAndNetReceiver); } catch (Exception ignored) {}
+        wifiHunterHandler.removeCallbacks(freeWifiHunterTask);
+        try { unregisterReceiver(simAndWifiReceiver); } catch (Exception ignored) {}
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null && instantNetCallback != null) {
+                cm.unregisterNetworkCallback(instantNetCallback);
+            }
+        } catch (Exception ignored) {}
         SharedPreferences prefs = getSharedPreferences("SmartAntiTheftPrefs", MODE_PRIVATE);
         if (prefs.getBoolean("lifetime_active", false)) {
             scheduleNextExactAlarm(2000L);
