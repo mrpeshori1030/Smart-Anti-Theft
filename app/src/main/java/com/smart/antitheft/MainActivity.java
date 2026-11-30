@@ -5,6 +5,8 @@ import android.accounts.AccountManager;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -253,7 +255,7 @@ public class MainActivity extends AppCompatActivity {
         card.addView(btnGmail);
 
         tvGmailStatus = new TextView(this);
-        tvGmailStatus.setText(gmail.isEmpty() ? "Required for 5-min Peshawar live GPS alert" : "Verified Dispatch Email");
+        tvGmailStatus.setText(gmail.isEmpty() ? "Required for live Peshawar GPS alert" : "Verified Dispatch Email");
         tvGmailStatus.setTextColor(gmail.isEmpty() ? Color.parseColor("#B0BEC5") : Color.parseColor("#00E676"));
         tvGmailStatus.setTextSize(10);
         tvGmailStatus.setGravity(Gravity.CENTER);
@@ -400,17 +402,17 @@ public class MainActivity extends AppCompatActivity {
         Button masterOrbBtn = new Button(this);
         if (isFullyArmed) {
             masterOrbBtn.setBackground(create3DRound("#00E676", "#003D33", "#64FFDA"));
-            masterOrbBtn.setText("SHIELD ARMED\n\nPESHAWAR LIVE\n100% PROTECTED");
+            masterOrbBtn.setText("SHIELD ARMED\n(LIFETIME ON)\n\nTAP TO TURN OFF");
             masterOrbBtn.setTextColor(Color.WHITE);
             masterOrbBtn.setTextSize(13);
-        } else if (isLifetimeOn && isAdminOn) {
+        } else if (isLifetimeOn) {
             masterOrbBtn.setBackground(create3DRound("#FFAB00", "#E65100", "#FFF59D"));
-            masterOrbBtn.setText("TAP ONCE MORE\n\nENABLE POWER-OFF\nPIN PROTECTION");
+            masterOrbBtn.setText("ALMOST READY\n\nTAP TO ENABLE\nPOWER-OFF LOCK");
             masterOrbBtn.setTextColor(Color.parseColor("#060D1A"));
             masterOrbBtn.setTextSize(13);
         } else {
             masterOrbBtn.setBackground(create3DRound("#FF1744", "#6A0015", "#FFD700"));
-            masterOrbBtn.setText("START SHIELD\n\nTAP 3D BUTTON\nTO ACTIVATE ALL");
+            masterOrbBtn.setText("SHIELD OFF\n\nTAP TO TURN ON\n(LIFETIME)");
             masterOrbBtn.setTextColor(Color.WHITE);
             masterOrbBtn.setTextSize(14);
         }
@@ -433,13 +435,19 @@ public class MainActivity extends AppCompatActivity {
         pulseAnimator.start();
 
         masterOrbBtn.setOnClickListener(v -> {
-            if (!isLifetimeOn || !isAdminOn) {
-                activateCoreShield();
-            } else if (!isAntiTamperOn) {
-                Toast.makeText(this, "Tap 'Smart Anti-Theft Pro' & turn ON to lock Power Off!", Toast.LENGTH_LONG).show();
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            if (isLifetimeOn) {
+                if (!isAdminOn) {
+                    activateCoreShield();
+                } else if (!isAntiTamperOn) {
+                    Toast.makeText(this, "Tap 'Smart Anti-Theft Pro' & turn ON!", Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                } else {
+                    // Direct OFF when pressed while Armed
+                    deactivateShieldCompletely();
+                }
             } else {
-                Toast.makeText(this, "Peshawar Shield 100% Active! Power Off & Reset Locked with PIN.", Toast.LENGTH_SHORT).show();
+                // Direct ON for Lifetime when pressed while OFF
+                activateCoreShield();
             }
         });
         rootLayout.addView(masterOrbBtn);
@@ -458,9 +466,9 @@ public class MainActivity extends AppCompatActivity {
         addDetailRow(detailCard, "COMMAND ZONE", "PESHAWAR, KPK", "#FFD700");
         addDetailRow(detailCard, "OWNER / OFFICER", user.toUpperCase(), "#FFFFFF");
         addDetailRow(detailCard, "ALERT GMAIL", gmail, "#64FFDA");
-        addDetailRow(detailCard, "GPS TRACKING (5-MIN)", isLifetimeOn ? "ACTIVE (LIVE)" : "STANDBY", isLifetimeOn ? "#00E676" : "#FF5252");
-        addDetailRow(detailCard, "POWER OFF / FLIGHT PIN", isAntiTamperOn ? "LOCKED WITH PIN" : "TAP ORB TO ARM", isAntiTamperOn ? "#00E676" : "#FFAB00");
-        addDetailRow(detailCard, "UNINSTALL & RESET LOCK", isAdminOn ? "PROTECTED" : "STANDBY", isAdminOn ? "#00E676" : "#FF5252");
+        addDetailRow(detailCard, "LIFETIME GPS (3-MIN)", isLifetimeOn ? "ON (ACTIVE)" : "OFF", isLifetimeOn ? "#00E676" : "#FF5252");
+        addDetailRow(detailCard, "POWER OFF / FLIGHT PIN", (isLifetimeOn && isAntiTamperOn) ? "LOCKED WITH PIN" : "OFF", (isLifetimeOn && isAntiTamperOn) ? "#00E676" : "#FF5252");
+        addDetailRow(detailCard, "DEVICE ADMIN LOCK", isAdminOn ? "PROTECTED" : "OFF", isAdminOn ? "#00E676" : "#FF5252");
 
         LinearLayout footerLinks = new LinearLayout(this);
         footerLinks.setOrientation(LinearLayout.HORIZONTAL);
@@ -493,31 +501,6 @@ public class MainActivity extends AppCompatActivity {
         rootLayout.addView(detailCard);
     }
 
-    private void addDetailRow(LinearLayout parent, String label, String value, String valColor) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(4), dp(3), dp(4), dp(3));
-
-        TextView tvLabel = new TextView(this);
-        tvLabel.setText(label);
-        tvLabel.setTextColor(Color.parseColor("#B0C4DE"));
-        tvLabel.setTextSize(10);
-        tvLabel.setTypeface(null, Typeface.BOLD);
-        tvLabel.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.1f));
-
-        TextView tvVal = new TextView(this);
-        tvVal.setText(value);
-        tvVal.setTextColor(Color.parseColor(valColor));
-        tvVal.setTextSize(10);
-        tvVal.setTypeface(null, Typeface.BOLD);
-        tvVal.setGravity(Gravity.END);
-        tvVal.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f));
-
-        row.addView(tvLabel);
-        row.addView(tvVal);
-        parent.addView(row);
-    }
-
     private void activateCoreShield() {
         ActivityCompat.requestPermissions(this, new String[]{
                 Manifest.permission.CAMERA,
@@ -548,7 +531,60 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         }
         AdminReceiver.applyEnterpriseLocks(this);
+        Toast.makeText(this, "LIFETIME SHIELD ON! First GPS Email sending in 10s...", Toast.LENGTH_SHORT).show();
         renderScreen();
+    }
+
+    private void deactivateShieldCompletely() {
+        prefs.edit().putBoolean("lifetime_active", false).apply();
+
+        // Cancel pending GPS alarm
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            Intent intent = new Intent(this, GuardService.class);
+            intent.setAction("ACTION_SEND_GPS_NOW");
+            PendingIntent pi = PendingIntent.getService(
+                    this, 2002, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (am != null) am.cancel(pi);
+        } catch (Exception ignored) {}
+
+        // Stop GPS background service
+        stopService(new Intent(this, GuardService.class));
+
+        // Remove Device Admin so user can freely manage/uninstall if desired
+        try {
+            if (dpm.isAdminActive(adminComponent)) {
+                dpm.removeActiveAdmin(adminComponent);
+            }
+        } catch (Exception ignored) {}
+
+        Toast.makeText(this, "SHIELD TURNED OFF!", Toast.LENGTH_SHORT).show();
+        renderScreen();
+    }
+
+    private void addDetailRow(LinearLayout parent, String label, String value, String valColor) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(4), dp(3), dp(4), dp(3));
+
+        TextView tvLabel = new TextView(this);
+        tvLabel.setText(label);
+        tvLabel.setTextColor(Color.parseColor("#B0C4DE"));
+        tvLabel.setTextSize(10);
+        tvLabel.setTypeface(null, Typeface.BOLD);
+        tvLabel.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.1f));
+
+        TextView tvVal = new TextView(this);
+        tvVal.setText(value);
+        tvVal.setTextColor(Color.parseColor(valColor));
+        tvVal.setTextSize(10);
+        tvVal.setTypeface(null, Typeface.BOLD);
+        tvVal.setGravity(Gravity.END);
+        tvVal.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f));
+
+        row.addView(tvLabel);
+        row.addView(tvVal);
+        parent.addView(row);
     }
 
     private boolean isAccessibilityEnabled() {
