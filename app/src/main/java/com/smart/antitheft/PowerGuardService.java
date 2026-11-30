@@ -1,4 +1,4 @@
-package com.smart.antitheft;
+\\\\\package com.smart.antitheft;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
@@ -15,18 +15,19 @@ public class PowerGuardService extends AccessibilityService {
         SharedPreferences prefs = getSharedPreferences("SmartAntiTheftPrefs", MODE_PRIVATE);
         if (!prefs.getBoolean("lifetime_active", false)) return;
 
+        // Sirf SystemUI (Power Menu / Notification Panel) aur Settings (Reset) ko check karein
         String pkg = event.getPackageName() != null ? event.getPackageName().toString() : "";
-        if (getPackageName().equals(pkg)) return;
+        if (!pkg.equals("com.android.systemui") && !pkg.equals("com.android.settings")) {
+            return;
+        }
 
         long now = System.currentTimeMillis();
-        if (now - lastTriggerTime < 2000) return;
-
-        String cls = event.getClassName() != null ? event.getClassName().toString().toLowerCase() : "";
-        boolean isPowerWindow = cls.contains("globalactions") || cls.contains("powermenu")
-                || cls.contains("shutdown") || cls.contains("reboot");
+        if (now - lastTriggerTime < 2500) return;
 
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (isPowerWindow || isBlockedActionOnScreen(root)) {
+        if (root == null) return;
+
+        if (isBlockedActionOnScreen(root, pkg)) {
             lastTriggerTime = now;
 
             performGlobalAction(GLOBAL_ACTION_BACK);
@@ -37,47 +38,54 @@ public class PowerGuardService extends AccessibilityService {
                     | Intent.FLAG_ACTIVITY_CLEAR_TOP
                     | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             lockIntent.putExtra("FORCE_PIN_LOCK", true);
-            lockIntent.putExtra("LOCK_REASON", "POWER OFF / RESET BLOCKED — ENTER 4-DIGIT PIN");
+            lockIntent.putExtra("LOCK_REASON", "POWER OFF / FLIGHT MODE BLOCKED — ENTER PIN");
             startActivity(lockIntent);
         }
     }
 
-    private boolean isBlockedActionOnScreen(AccessibilityNodeInfo node) {
+    private boolean isBlockedActionOnScreen(AccessibilityNodeInfo node, String pkg) {
         if (node == null) return false;
 
-        if (node.getViewIdResourceName() != null) {
-            String id = node.getViewIdResourceName().toLowerCase();
-            if (id.contains("power_off") || id.contains("poweroff")
-                    || id.contains("reboot") || id.contains("restart")
-                    || id.contains("shutdown") || id.contains("global_actions")) {
-                return true;
+        if (pkg.equals("com.android.systemui")) {
+            if (node.getViewIdResourceName() != null) {
+                String id = node.getViewIdResourceName().toLowerCase();
+                if (id.contains("power_off") || id.contains("poweroff")
+                        || id.contains("reboot") || id.contains("restart")
+                        || id.contains("shutdown")) {
+                    return true;
+                }
             }
-        }
 
-        if (node.getText() != null) {
-            String txt = node.getText().toString().trim().toLowerCase();
-            if (txt.contains("power off") || txt.contains("restart") || txt.contains("reboot")
-                    || txt.contains("shut down") || txt.contains("slide to power")
-                    || txt.contains("tap to power") || txt.contains("tap to restart")
-                    || txt.equals("lockdown") || txt.contains("airplane")
-                    || txt.contains("flight mode") || txt.contains("aeroplane")
-                    || txt.contains("factory data reset") || txt.contains("erase all data")
-                    || txt.contains("reset phone") || txt.contains("reset all settings")) {
-                return true;
+            if (node.getText() != null) {
+                String txt = node.getText().toString().trim().toLowerCase();
+                if (txt.equals("power off") || txt.equals("restart") || txt.equals("reboot")
+                        || txt.equals("shut down") || txt.contains("slide to power")
+                        || txt.contains("tap to power") || txt.contains("tap to restart")
+                        || txt.equals("airplane mode") || txt.equals("flight mode")
+                        || txt.equals("aeroplane mode")) {
+                    return true;
+                }
             }
-        }
 
-        if (node.getContentDescription() != null) {
-            String desc = node.getContentDescription().toString().trim().toLowerCase();
-            if (desc.contains("power off") || desc.contains("restart") || desc.contains("reboot")
-                    || desc.contains("shut down") || desc.contains("airplane")
-                    || desc.contains("flight mode") || desc.contains("aeroplane")) {
-                return true;
+            if (node.getContentDescription() != null) {
+                String desc = node.getContentDescription().toString().trim().toLowerCase();
+                if (desc.equals("power off") || desc.equals("restart") || desc.equals("reboot")
+                        || desc.contains("airplane mode") || desc.contains("flight mode")) {
+                    return true;
+                }
+            }
+        } else if (pkg.equals("com.android.settings")) {
+            if (node.getText() != null) {
+                String txt = node.getText().toString().trim().toLowerCase();
+                if (txt.equals("erase all data (factory reset)") || txt.equals("erase all data")
+                        || txt.equals("factory data reset")) {
+                    return true;
+                }
             }
         }
 
         for (int i = 0; i < node.getChildCount(); i++) {
-            if (isBlockedActionOnScreen(node.getChild(i))) return true;
+            if (isBlockedActionOnScreen(node.getChild(i), pkg)) return true;
         }
         return false;
     }
