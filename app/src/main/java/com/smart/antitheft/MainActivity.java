@@ -20,7 +20,9 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RadialGradient;
+import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.SweepGradient;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -40,11 +42,13 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -94,6 +98,14 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().hide();
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            getWindow().setStatusBarColor(Color.parseColor("#050B16"));
+            getWindow().setNavigationBarColor(Color.parseColor("#040810"));
+        }
+
         MobileAds.initialize(this, status -> {});
         prefs = getSharedPreferences("SmartAntiTheftPrefs", MODE_PRIVATE);
         dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
@@ -115,13 +127,13 @@ public class MainActivity extends AppCompatActivity {
 
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
-        scrollView.setBackground(new RealisticPeshawarBackground());
+        scrollView.setVerticalScrollBarEnabled(false);
+        scrollView.setBackground(new PeshawarCommandBackground());
 
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
-        int pad = dp(18);
-        rootLayout.setPadding(pad, dp(14), pad, dp(14));
+        rootLayout.setPadding(dp(14), dp(10), dp(14), dp(12));
 
         scrollView.addView(rootLayout);
         setContentView(scrollView);
@@ -178,75 +190,166 @@ public class MainActivity extends AppCompatActivity {
         String savedPass = prefs.getString("app_password", "");
         boolean isConfigured = isAppConfigured();
 
-        TextView cityBadge = new TextView(this);
-        cityBadge.setText("PESHAWAR • KHYBER PAKHTUNKHWA SECURITY COMMAND");
-        cityBadge.setTextColor(Color.parseColor("#64FFDA"));
-        cityBadge.setTextSize(10);
-        cityBadge.setTypeface(null, Typeface.BOLD);
-        cityBadge.setGravity(Gravity.CENTER);
-        cityBadge.setPadding(dp(12), dp(6), dp(12), dp(6));
-        cityBadge.setBackground(create3DPill("#0C2340", "#050E1C", "#00E5FF"));
-        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        badgeLp.setMargins(0, 0, 0, dp(8));
-        cityBadge.setLayoutParams(badgeLp);
-        rootLayout.addView(cityBadge);
-
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_vault_shield);
-        logo.setLayoutParams(new LinearLayout.LayoutParams(dp(52), dp(52)));
-        rootLayout.addView(logo);
-
-        TextView title = new TextView(this);
-        title.setText("SMART ANTI-THEFT PRO");
-        title.setTextColor(Color.parseColor("#FFD700"));
-        title.setTextSize(20);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        title.setShadowLayer(12, 0, 2, Color.BLACK);
-        rootLayout.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("BAB-E-KHYBER • PESHAWAR CITIZEN & POLICE SHIELD");
-        sub.setTextColor(Color.parseColor("#CFD8DC"));
-        sub.setTextSize(10);
-        sub.setTypeface(null, Typeface.BOLD);
-        sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, dp(2), 0, dp(12));
-        rootLayout.addView(sub);
+        addPoliceCommandHeader();
+        addTitleBanner();
 
         if (!isConfigured || isEditingSetup) {
             showUnifiedSetupWizard(connectedGmail, savedPin, savedUser, savedPass);
+            addProtocolFooter();
             addCompactAdBanner();
             return;
         }
 
         if (!isSessionUnlocked) {
             showPinGateScreen(connectedGmail, savedPin);
+            addProtocolFooter();
             addCompactAdBanner();
             return;
         }
 
         showSingleOrbCommandCenter(connectedGmail, savedUser, savedPin);
+        addProtocolFooter();
         addCompactAdBanner();
     }
 
+    private void addPoliceCommandHeader() {
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hLp.setMargins(0, 0, 0, dp(6));
+        headerRow.setLayoutParams(hLp);
+
+        ImageView crestView = new ImageView(this);
+        crestView.setImageDrawable(new PoliceCrestDrawable());
+        LinearLayout.LayoutParams crestLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        crestLp.setMargins(0, 0, dp(8), 0);
+        crestView.setLayoutParams(crestLp);
+        headerRow.addView(crestView);
+
+        LinearLayout leftCol = new LinearLayout(this);
+        leftCol.setOrientation(LinearLayout.VERTICAL);
+        leftCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView tvPolice = new TextView(this);
+        tvPolice.setText("PESHAWAR POLICE");
+        tvPolice.setTextColor(Color.WHITE);
+        tvPolice.setTextSize(13.5f);
+        tvPolice.setTypeface(null, Typeface.BOLD);
+        tvPolice.setLetterSpacing(0.04f);
+
+        TextView tvDiv = new TextView(this);
+        tvDiv.setText("SECURITY COMMAND DIVISION");
+        tvDiv.setTextColor(Color.parseColor("#B0BEC5"));
+        tvDiv.setTextSize(8.5f);
+        tvDiv.setTypeface(null, Typeface.BOLD);
+        tvDiv.setLetterSpacing(0.06f);
+
+        leftCol.addView(tvPolice);
+        leftCol.addView(tvDiv);
+        headerRow.addView(leftCol);
+
+        LinearLayout rightCol = new LinearLayout(this);
+        rightCol.setOrientation(LinearLayout.VERTICAL);
+        rightCol.setGravity(Gravity.END);
+
+        LinearLayout badgePill = new LinearLayout(this);
+        badgePill.setOrientation(LinearLayout.HORIZONTAL);
+        badgePill.setGravity(Gravity.CENTER_VERTICAL);
+        badgePill.setPadding(dp(8), dp(4), dp(9), dp(4));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setCornerRadius(dp(8));
+        badgeBg.setColor(Color.parseColor("#3010B981"));
+        badgeBg.setStroke(dp(1), Color.parseColor("#22C55E"));
+        badgePill.setBackground(badgeBg);
+
+        ImageView miniShield = new ImageView(this);
+        miniShield.setImageDrawable(new MiniCheckShieldDrawable(Color.parseColor("#6EE7B7")));
+        LinearLayout.LayoutParams msLp = new LinearLayout.LayoutParams(dp(12), dp(12));
+        msLp.setMargins(0, 0, dp(5), 0);
+        miniShield.setLayoutParams(msLp);
+        badgePill.addView(miniShield);
+
+        TextView tvSecure = new TextView(this);
+        tvSecure.setText("SECURE • ENCRYPTED");
+        tvSecure.setTextColor(Color.parseColor("#86EFAC"));
+        tvSecure.setTextSize(8.5f);
+        tvSecure.setTypeface(null, Typeface.BOLD);
+        badgePill.addView(tvSecure);
+
+        TextView tvProto = new TextView(this);
+        tvProto.setText("OFFICIAL PROTOCOL v4.2");
+        tvProto.setTextColor(Color.parseColor("#94A3B8"));
+        tvProto.setTextSize(8.5f);
+        tvProto.setTypeface(null, Typeface.BOLD);
+        tvProto.setPadding(0, dp(3), dp(2), 0);
+
+        rightCol.addView(badgePill);
+        rightCol.addView(tvProto);
+        headerRow.addView(rightCol);
+
+        rootLayout.addView(headerRow);
+
+        View goldLine = new View(this);
+        LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lineLp.setMargins(0, 0, 0, dp(10));
+        goldLine.setLayoutParams(lineLp);
+        GradientDrawable lineGrad = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.TRANSPARENT, Color.parseColor("#88D4AF37"), Color.TRANSPARENT});
+        goldLine.setBackground(lineGrad);
+        rootLayout.addView(goldLine);
+    }
+
+    private void addTitleBanner() {
+        TextView title = new TextView(this);
+        title.setText("PESHAWAR SHIELD");
+        title.setTextSize(26);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setLetterSpacing(0.04f);
+        title.setShadowLayer(10, 0, 3, Color.parseColor("#CC000000"));
+        float textPx = title.getTextSize();
+        title.getPaint().setShader(new LinearGradient(
+                0, 0, 0, textPx * 1.15f,
+                new int[]{Color.parseColor("#FFF2B2"), Color.parseColor("#D8B45A"), Color.parseColor("#9B7427")},
+                new float[]{0f, 0.55f, 1f},
+                Shader.TileMode.CLAMP));
+        rootLayout.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("SMART ANTI-THEFT PRO — EMERGENCY DEFENSE SUITE");
+        sub.setTextColor(Color.parseColor("#D5DEE8"));
+        sub.setTextSize(9.5f);
+        sub.setTypeface(null, Typeface.BOLD);
+        sub.setLetterSpacing(0.06f);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, dp(2), 0, dp(10));
+        rootLayout.addView(sub);
+    }
+
     private void showUnifiedSetupWizard(String gmail, String pin, String user, String pass) {
-        LinearLayout card = makeGlassCard();
+        LinearLayout card = makeGlassCard("#CC0B1626", "#D4AF37");
+        LinearLayout.LayoutParams cLp = (LinearLayout.LayoutParams) card.getLayoutParams();
+        cLp.setMargins(0, dp(12), 0, dp(12));
+        card.setLayoutParams(cLp);
 
         TextView heading = new TextView(this);
-        heading.setText("PESHAWAR SHIELD — INITIAL SETUP");
-        heading.setTextColor(Color.parseColor("#FFD700"));
+        heading.setText("INITIAL COMMAND CONFIGURATION");
+        heading.setTextColor(Color.parseColor("#F5D06F"));
         heading.setTextSize(13);
         heading.setTypeface(null, Typeface.BOLD);
+        heading.setLetterSpacing(0.05f);
         heading.setGravity(Gravity.CENTER);
-        heading.setPadding(0, 0, 0, dp(8));
+        heading.setPadding(0, 0, 0, dp(10));
         card.addView(heading);
 
         Button btnGmail = new Button(this);
-        btnGmail.setBackground(create3DPill("#00E5FF", "#006064", "#FFFFFF"));
-        btnGmail.setText(gmail.isEmpty() ? "1. SELECT GMAIL ACCOUNT" : "GMAIL: " + gmail);
-        btnGmail.setTextColor(Color.parseColor("#060D1A"));
+        btnGmail.setBackground(create3DPill("#10B981", "#047857", "#6EE7B7"));
+        btnGmail.setText(gmail.isEmpty() ? "1. SELECT COMMAND GMAIL" : "GMAIL: " + gmail);
+        btnGmail.setTextColor(Color.WHITE);
         btnGmail.setTextSize(12);
         btnGmail.setTypeface(null, Typeface.BOLD);
         btnGmail.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)));
@@ -255,25 +358,26 @@ public class MainActivity extends AppCompatActivity {
         card.addView(btnGmail);
 
         tvGmailStatus = new TextView(this);
-        tvGmailStatus.setText(gmail.isEmpty() ? "Required for live Peshawar GPS alert" : "Verified Dispatch Email");
-        tvGmailStatus.setTextColor(gmail.isEmpty() ? Color.parseColor("#B0BEC5") : Color.parseColor("#00E676"));
+        tvGmailStatus.setText(gmail.isEmpty() ? "Required for live Peshawar GPS alert" : "LINKED: " + gmail);
+        tvGmailStatus.setTextColor(gmail.isEmpty() ? Color.parseColor("#94A3B8") : Color.parseColor("#4ADE80"));
         tvGmailStatus.setTextSize(10);
         tvGmailStatus.setGravity(Gravity.CENTER);
-        tvGmailStatus.setPadding(0, dp(3), 0, dp(6));
+        tvGmailStatus.setPadding(0, dp(4), 0, dp(6));
         card.addView(tvGmailStatus);
 
         EditText etUser = makeCompactInput("2. Owner / Officer Full Name", InputType.TYPE_CLASS_TEXT, 40);
         if (!user.isEmpty()) etUser.setText(user);
         card.addView(etUser);
 
-        EditText etPin = makeCompactInput("3. Set 4-Digit Security PIN (For Power Off)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD, 4);
+        EditText etPin = makeCompactInput("3. Set 4-Digit Security PIN (For Power Off)",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD, 4);
         if (!pin.isEmpty()) etPin.setText(pin);
         card.addView(etPin);
 
         Button btnGetCode = new Button(this);
-        btnGetCode.setBackground(create3DPill("#64FFDA", "#004D40", "#FFFFFF"));
+        btnGetCode.setBackground(create3DPill("#1E3A5F", "#0F2038", "#38BDF8"));
         btnGetCode.setText("GET 16-DIGIT GOOGLE APP CODE");
-        btnGetCode.setTextColor(Color.parseColor("#060D1A"));
+        btnGetCode.setTextColor(Color.parseColor("#E0F2FE"));
         btnGetCode.setTextSize(11);
         btnGetCode.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams gcLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40));
@@ -294,10 +398,10 @@ public class MainActivity extends AppCompatActivity {
         card.addView(etPass);
 
         Button btnFinish = new Button(this);
-        btnFinish.setText("SAVE & OPEN MASTER 3D BUTTON");
-        btnFinish.setBackground(create3DPill("#FFD700", "#FF6F00", "#FFFFFF"));
-        btnFinish.setTextColor(Color.parseColor("#060D1A"));
-        btnFinish.setTextSize(13);
+        btnFinish.setText("SAVE & ARM COMMAND SHIELD");
+        btnFinish.setBackground(create3DPill("#E5B84B", "#9A6B16", "#FFF2B2"));
+        btnFinish.setTextColor(Color.parseColor("#07111F"));
+        btnFinish.setTextSize(12.5f);
         btnFinish.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
         fLp.setMargins(0, dp(8), 0, 0);
@@ -337,40 +441,69 @@ public class MainActivity extends AppCompatActivity {
             renderScreen();
         });
         card.addView(btnFinish);
+
+        if (isEditingSetup && isAppConfigured()) {
+            TextView tvCancel = new TextView(this);
+            tvCancel.setText("CANCEL & RETURN TO SHIELD");
+            tvCancel.setTextColor(Color.parseColor("#94A3B8"));
+            tvCancel.setTextSize(10.5f);
+            tvCancel.setTypeface(null, Typeface.BOLD);
+            tvCancel.setGravity(Gravity.CENTER);
+            tvCancel.setPadding(0, dp(10), 0, dp(2));
+            tvCancel.setOnClickListener(v -> {
+                isEditingSetup = false;
+                renderScreen();
+            });
+            card.addView(tvCancel);
+        }
+
         rootLayout.addView(card);
     }
 
     private void showPinGateScreen(String gmail, String savedPin) {
-        LinearLayout card = makeGlassCard();
+        LinearLayout card = makeGlassCard("#D90A1524", isForcePinLock ? "#EF4444" : "#D4AF37");
+        LinearLayout.LayoutParams cLp = (LinearLayout.LayoutParams) card.getLayoutParams();
+        cLp.setMargins(0, dp(24), 0, dp(24));
+        card.setLayoutParams(cLp);
+
+        ImageView lockShield = new ImageView(this);
+        lockShield.setImageDrawable(new OrbLockShieldDrawable(
+                isForcePinLock ? Color.parseColor("#EF4444") : Color.parseColor("#E5B84B")));
+        LinearLayout.LayoutParams lsLp = new LinearLayout.LayoutParams(dp(56), dp(56));
+        lsLp.gravity = Gravity.CENTER_HORIZONTAL;
+        lsLp.setMargins(0, dp(4), 0, dp(8));
+        lockShield.setLayoutParams(lsLp);
+        card.addView(lockShield);
 
         TextView alertBanner = new TextView(this);
         alertBanner.setText(isForcePinLock ? "SECURITY ALERT: POWER / TAMPER BLOCKED" : "PESHAWAR SHIELD LOCKED");
-        alertBanner.setTextColor(isForcePinLock ? Color.parseColor("#FF5252") : Color.parseColor("#FFD700"));
-        alertBanner.setTextSize(14);
+        alertBanner.setTextColor(isForcePinLock ? Color.parseColor("#FCA5A5") : Color.parseColor("#F5D06F"));
+        alertBanner.setTextSize(13.5f);
         alertBanner.setTypeface(null, Typeface.BOLD);
         alertBanner.setGravity(Gravity.CENTER);
         card.addView(alertBanner);
 
         TextView reasonTv = new TextView(this);
         reasonTv.setText(lockReasonText + "\nProtected ID: " + gmail);
-        reasonTv.setTextColor(Color.parseColor("#64FFDA"));
-        reasonTv.setTextSize(11);
+        reasonTv.setTextColor(Color.parseColor("#6EE7B7"));
+        reasonTv.setTextSize(10.5f);
         reasonTv.setGravity(Gravity.CENTER);
         reasonTv.setPadding(0, dp(6), 0, dp(14));
         card.addView(reasonTv);
 
-        EditText etLoginPin = makeCompactInput("Enter 4-Digit Security PIN", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD, 4);
+        EditText etLoginPin = makeCompactInput("Enter 4-Digit Security PIN",
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD, 4);
         etLoginPin.setGravity(Gravity.CENTER);
         etLoginPin.setTextSize(18);
         card.addView(etLoginPin);
 
         Button btnUnlockApp = new Button(this);
         btnUnlockApp.setText("CONFIRM PIN & UNLOCK");
-        btnUnlockApp.setBackground(create3DPill("#00E676", "#00695C", "#FFFFFF"));
+        btnUnlockApp.setBackground(create3DPill("#10B981", "#047857", "#6EE7B7"));
         btnUnlockApp.setTextColor(Color.WHITE);
-        btnUnlockApp.setTextSize(14);
+        btnUnlockApp.setTextSize(13.5f);
         btnUnlockApp.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50));
+        LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
         uLp.setMargins(0, dp(12), 0, 0);
         btnUnlockApp.setLayoutParams(uLp);
 
@@ -397,44 +530,49 @@ public class MainActivity extends AppCompatActivity {
         boolean isFullyArmed = isLifetimeOn && isAdminOn && isAntiTamperOn;
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int orbSize = Math.min((int) (dm.widthPixels * 0.54), dp(205));
+        int hudSize = Math.min((int) (dm.widthPixels * 0.78f), dp(290));
+        int orbSize = Math.round(hudSize * 0.62f);
 
-        Button masterOrbBtn = new Button(this);
+        // 1. Center HUD Radar + 3D Metallic Shield Orb
+        FrameLayout hudContainer = new FrameLayout(this);
+        hudContainer.setBackground(new HudRadarDrawable(isFullyArmed, isLifetimeOn));
+        LinearLayout.LayoutParams hudLp = new LinearLayout.LayoutParams(hudSize, hudSize);
+        hudLp.setMargins(0, dp(2), 0, dp(8));
+        hudContainer.setLayoutParams(hudLp);
+
+        String orbHeadline;
+        String orbSubtitle;
+        int accentColor;
         if (isFullyArmed) {
-            masterOrbBtn.setBackground(create3DRound("#00E676", "#003D33", "#64FFDA"));
-            masterOrbBtn.setText("SHIELD ARMED\n(LIFETIME ON)\n\nTAP TO TURN OFF");
-            masterOrbBtn.setTextColor(Color.WHITE);
-            masterOrbBtn.setTextSize(13);
+            orbHeadline = "SHIELD ARMED";
+            orbSubtitle = "SYSTEM ACTIVE — GUARDING";
+            accentColor = Color.parseColor("#4ADE80");
         } else if (isLifetimeOn) {
-            masterOrbBtn.setBackground(create3DRound("#FFAB00", "#E65100", "#FFF59D"));
-            masterOrbBtn.setText("ALMOST READY\n\nTAP TO ENABLE\nPOWER-OFF LOCK");
-            masterOrbBtn.setTextColor(Color.parseColor("#060D1A"));
-            masterOrbBtn.setTextSize(13);
+            orbHeadline = "TAP TO COMPLETE";
+            orbSubtitle = "ENABLE POWER-OFF LOCK";
+            accentColor = Color.parseColor("#FBBF24");
         } else {
-            masterOrbBtn.setBackground(create3DRound("#FF1744", "#6A0015", "#FFD700"));
-            masterOrbBtn.setText("SHIELD OFF\n\nTAP TO TURN ON\n(LIFETIME)");
-            masterOrbBtn.setTextColor(Color.WHITE);
-            masterOrbBtn.setTextSize(14);
+            orbHeadline = "TAP TO ARM DEFENSE";
+            orbSubtitle = "SYSTEM STANDBY — OFF";
+            accentColor = Color.parseColor("#F87171");
         }
 
-        masterOrbBtn.setTypeface(null, Typeface.BOLD);
-        masterOrbBtn.setShadowLayer(8, 0, 2, Color.BLACK);
-        LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(orbSize, orbSize);
-        orbLp.setMargins(0, dp(4), 0, dp(14));
-        masterOrbBtn.setLayoutParams(orbLp);
+        ShieldOrbView masterOrb = new ShieldOrbView(this, orbHeadline, orbSubtitle, accentColor, isFullyArmed);
+        FrameLayout.LayoutParams orbLp = new FrameLayout.LayoutParams(orbSize, orbSize, Gravity.CENTER);
+        masterOrb.setLayoutParams(orbLp);
 
         pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
-                masterOrbBtn,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.04f),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.04f)
+                masterOrb,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.035f),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.035f)
         );
-        pulseAnimator.setDuration(1100);
+        pulseAnimator.setDuration(1300);
         pulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
         pulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
         pulseAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
         pulseAnimator.start();
 
-        masterOrbBtn.setOnClickListener(v -> {
+        masterOrb.setOnClickListener(v -> {
             if (isLifetimeOn) {
                 if (!isAdminOn) {
                     activateCoreShield();
@@ -442,63 +580,297 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(this, "Tap 'Smart Anti-Theft Pro' & turn ON!", Toast.LENGTH_LONG).show();
                     startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                 } else {
-                    // Direct OFF when pressed while Armed
                     deactivateShieldCompletely();
                 }
             } else {
-                // Direct ON for Lifetime when pressed while OFF
                 activateCoreShield();
             }
         });
-        rootLayout.addView(masterOrbBtn);
 
-        LinearLayout detailCard = makeGlassCard();
+        hudContainer.addView(masterOrb);
+        rootLayout.addView(hudContainer);
 
-        TextView detailHeader = new TextView(this);
-        detailHeader.setText("PESHAWAR SECURITY COMMAND — LIVE STATUS");
-        detailHeader.setTextColor(Color.parseColor("#FFD700"));
-        detailHeader.setTextSize(11);
-        detailHeader.setTypeface(null, Typeface.BOLD);
-        detailHeader.setGravity(Gravity.CENTER);
-        detailHeader.setPadding(0, 0, 0, dp(6));
-        detailCard.addView(detailHeader);
+        // 2. Emerald / Status Glass Card
+        String statusCardBg;
+        String statusBorder;
+        String statusTitle;
+        String statusHeadlineColor;
+        int shieldBadgeColor;
 
-        addDetailRow(detailCard, "COMMAND ZONE", "PESHAWAR, KPK", "#FFD700");
-        addDetailRow(detailCard, "OWNER / OFFICER", user.toUpperCase(), "#FFFFFF");
-        addDetailRow(detailCard, "ALERT GMAIL", gmail, "#64FFDA");
-        addDetailRow(detailCard, "LIFETIME GPS (3-MIN)", isLifetimeOn ? "ON (ACTIVE)" : "OFF", isLifetimeOn ? "#00E676" : "#FF5252");
-        addDetailRow(detailCard, "POWER OFF / FLIGHT PIN", (isLifetimeOn && isAntiTamperOn) ? "LOCKED WITH PIN" : "OFF", (isLifetimeOn && isAntiTamperOn) ? "#00E676" : "#FF5252");
-        addDetailRow(detailCard, "DEVICE ADMIN LOCK", isAdminOn ? "PROTECTED" : "OFF", isAdminOn ? "#00E676" : "#FF5252");
+        if (isFullyArmed) {
+            statusCardBg = "#BF0D2D23";
+            statusBorder = "#22C55E";
+            statusTitle = "SHIELD ARMED";
+            statusHeadlineColor = "#4ADE80";
+            shieldBadgeColor = Color.parseColor("#4ADE80");
+        } else if (isLifetimeOn) {
+            statusCardBg = "#BF261E0A";
+            statusBorder = "#F59E0B";
+            statusTitle = "PARTIAL PROTECTION";
+            statusHeadlineColor = "#FCD34D";
+            shieldBadgeColor = Color.parseColor("#FBBF24");
+        } else {
+            statusCardBg = "#BF280E16";
+            statusBorder = "#EF4444";
+            statusTitle = "SHIELD DISARMED";
+            statusHeadlineColor = "#FCA5A5";
+            shieldBadgeColor = Color.parseColor("#F87171");
+        }
 
-        LinearLayout footerLinks = new LinearLayout(this);
-        footerLinks.setOrientation(LinearLayout.HORIZONTAL);
-        footerLinks.setGravity(Gravity.CENTER);
-        footerLinks.setPadding(0, dp(8), 0, dp(2));
+        LinearLayout statusCard = new LinearLayout(this);
+        statusCard.setOrientation(LinearLayout.HORIZONTAL);
+        statusCard.setGravity(Gravity.CENTER_VERTICAL);
+        statusCard.setPadding(dp(14), dp(11), dp(14), dp(11));
+        GradientDrawable scBg = new GradientDrawable();
+        scBg.setCornerRadius(dp(12));
+        scBg.setColor(Color.parseColor(statusCardBg));
+        scBg.setStroke(dp(1), Color.parseColor(statusBorder));
+        statusCard.setBackground(scBg);
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        scLp.setMargins(0, 0, 0, dp(10));
+        statusCard.setLayoutParams(scLp);
 
-        TextView tvSimRelease = new TextView(this);
-        tvSimRelease.setText("[ SIM TRAY EJECT ]");
-        tvSimRelease.setTextColor(Color.parseColor("#FFD700"));
-        tvSimRelease.setTextSize(10);
-        tvSimRelease.setTypeface(null, Typeface.BOLD);
-        tvSimRelease.setPadding(dp(8), dp(4), dp(8), dp(4));
+        ImageView statusShieldIcon = new ImageView(this);
+        statusShieldIcon.setImageDrawable(new MiniCheckShieldDrawable(shieldBadgeColor));
+        LinearLayout.LayoutParams ssiLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        ssiLp.setMargins(0, 0, dp(12), 0);
+        statusShieldIcon.setLayoutParams(ssiLp);
+        statusCard.addView(statusShieldIcon);
+
+        LinearLayout statusTextCol = new LinearLayout(this);
+        statusTextCol.setOrientation(LinearLayout.VERTICAL);
+        statusTextCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView tvStatusHead = new TextView(this);
+        tvStatusHead.setText(statusTitle);
+        tvStatusHead.setTextColor(Color.parseColor(statusHeadlineColor));
+        tvStatusHead.setTextSize(13.5f);
+        tvStatusHead.setTypeface(null, Typeface.BOLD);
+        statusTextCol.addView(tvStatusHead);
+
+        addStatusLine(statusTextCol, "Status: " + (isFullyArmed ? "Active & Guarded" : isLifetimeOn ? "Action Required" : "Standby")
+                + " • " + user.toUpperCase());
+        addStatusLine(statusTextCol, "GPS Dispatch: " + (isLifetimeOn ? "3-Min Active" : "Off")
+                + " • Admin: " + (isAdminOn ? "Protected" : "Off"));
+        addStatusLine(statusTextCol, "Command Gmail: " + gmail);
+
+        statusCard.addView(statusTextCol);
+        rootLayout.addView(statusCard);
+
+        // 3. 2x2 Tactical Module Grid
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams r1Lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        r1Lp.setMargins(0, 0, 0, dp(8));
+        row1.setLayoutParams(r1Lp);
+
+        boolean powerShieldActive = isLifetimeOn && isAntiTamperOn;
+        LinearLayout cardPower = createModuleCard(
+                ModuleIconDrawable.TYPE_POWER,
+                "POWER BUTTON SHIELD:\n10s PIN PROTECTED",
+                powerShieldActive ? "Active / Locked" : "Tap to Enable",
+                powerShieldActive ? "#4ADE80" : "#FBBF24"
+        );
+        cardPower.setOnClickListener(v -> {
+            if (!isAntiTamperOn) {
+                Toast.makeText(this, "Tap 'Smart Anti-Theft Pro' & turn ON!", Toast.LENGTH_LONG).show();
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } else if (!isLifetimeOn) {
+                activateCoreShield();
+            } else {
+                Toast.makeText(this, "Power & Airplane Mode PIN Lock is Active!", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        LinearLayout cardSim = createModuleCard(
+                ModuleIconDrawable.TYPE_SIM,
+                "SIM TRAY PROTECTION:\nANTI-EJECT BLACKBOX",
+                isLifetimeOn ? "Armed" : "Tap to Eject",
+                isLifetimeOn ? "#4ADE80" : "#FBBF24"
+        );
+        cardSim.setOnClickListener(v -> showTrayEjectDialog(pin));
+
+        addGridPair(row1, cardPower, cardSim);
+        rootLayout.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        r2Lp.setMargins(0, 0, 0, dp(8));
+        row2.setLayoutParams(r2Lp);
+
+        LinearLayout cardMovement = createModuleCard(
+                ModuleIconDrawable.TYPE_TARGET,
+                "SMART MOVEMENT ALERT:\n<25m GPS DISPATCH",
+                isLifetimeOn ? "Armed" : "Off",
+                isLifetimeOn ? "#4ADE80" : "#F87171"
+        );
+        cardMovement.setOnClickListener(v -> {
+            if (isLifetimeOn) {
+                Intent gpsIntent = new Intent(this, GuardService.class);
+                gpsIntent.setAction("ACTION_SEND_GPS_NOW");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(gpsIntent);
+                else startService(gpsIntent);
+                Toast.makeText(this, "Triggering Live Peshawar GPS Dispatch!", Toast.LENGTH_SHORT).show();
+            } else {
+                activateCoreShield();
+            }
+        });
+
+        LinearLayout cardBlackbox = createModuleCard(
+                ModuleIconDrawable.TYPE_WIFI,
+                "OFFLINE BLACKBOX:\nAUTO WI-FI HUNTER",
+                isAdminOn ? "Armed" : "Admin Off",
+                isAdminOn ? "#4ADE80" : "#F87171"
+        );
+        cardBlackbox.setOnClickListener(v -> {
+            if (!isAdminOn) {
+                activateCoreShield();
+            } else {
+                Toast.makeText(this, "Device Admin & Blackbox Active! Tap [ EDIT SETUP ] below to update settings.", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        addGridPair(row2, cardMovement, cardBlackbox);
+        rootLayout.addView(row2);
+
+        // Quick Action Strip (Preserves original SIM Tray Eject & Edit Setup shortcuts)
+        LinearLayout quickRow = new LinearLayout(this);
+        quickRow.setOrientation(LinearLayout.HORIZONTAL);
+        quickRow.setGravity(Gravity.CENTER);
+        quickRow.setPadding(0, dp(2), 0, dp(6));
+
+        TextView tvSimRelease = makeFooterActionPill("SIM TRAY EJECT", "#F5D06F", "#55D4AF37");
         tvSimRelease.setOnClickListener(v -> showTrayEjectDialog(pin));
 
-        TextView tvEditSetup = new TextView(this);
-        tvEditSetup.setText("[ EDIT SETUP ]");
-        tvEditSetup.setTextColor(Color.parseColor("#B0BEC5"));
-        tvEditSetup.setTextSize(10);
-        tvEditSetup.setTypeface(null, Typeface.BOLD);
-        tvEditSetup.setPadding(dp(8), dp(4), dp(8), dp(4));
+        View spacer = new View(this);
+        spacer.setLayoutParams(new LinearLayout.LayoutParams(dp(10), 1));
+
+        TextView tvEditSetup = makeFooterActionPill("EDIT SETUP", "#CBD5E1", "#4464748B");
         tvEditSetup.setOnClickListener(v -> {
             isEditingSetup = true;
             renderScreen();
         });
 
-        footerLinks.addView(tvSimRelease);
-        footerLinks.addView(tvEditSetup);
-        detailCard.addView(footerLinks);
+        quickRow.addView(tvSimRelease);
+        quickRow.addView(spacer);
+        quickRow.addView(tvEditSetup);
+        rootLayout.addView(quickRow);
+    }
 
-        rootLayout.addView(detailCard);
+    private void addStatusLine(LinearLayout parent, String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.parseColor("#E2E8F0"));
+        tv.setTextSize(10f);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        tv.setPadding(0, dp(1), 0, 0);
+        parent.addView(tv);
+    }
+
+    private LinearLayout createModuleCard(int iconType, String title, String statusText, String statusColorHex) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(9), dp(9), dp(9), dp(9));
+
+        GradientDrawable cardBg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor("#D9111C2D"), Color.parseColor("#E60B1320")});
+        cardBg.setCornerRadius(dp(10));
+        cardBg.setStroke(dp(1), Color.parseColor("#33475F"));
+        card.setBackground(cardBg);
+
+        FrameLayout iconBox = new FrameLayout(this);
+        GradientDrawable ibBg = new GradientDrawable();
+        ibBg.setCornerRadius(dp(6));
+        ibBg.setColor(Color.parseColor("#162235"));
+        ibBg.setStroke(dp(1), Color.parseColor("#88D4AF37"));
+        iconBox.setBackground(ibBg);
+        LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        ibLp.setMargins(0, 0, dp(8), 0);
+        iconBox.setLayoutParams(ibLp);
+
+        ImageView iconView = new ImageView(this);
+        iconView.setImageDrawable(new ModuleIconDrawable(iconType, Color.parseColor("#E5B84B")));
+        FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER);
+        iconView.setLayoutParams(ivLp);
+        iconBox.addView(iconView);
+        card.addView(iconBox);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(title);
+        tvTitle.setTextColor(Color.parseColor("#F1F5F9"));
+        tvTitle.setTextSize(8.5f);
+        tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setLineSpacing(dp(1), 1f);
+        textCol.addView(tvTitle);
+
+        TextView tvStatus = new TextView(this);
+        tvStatus.setText(statusText);
+        tvStatus.setTextColor(Color.parseColor(statusColorHex));
+        tvStatus.setTextSize(9f);
+        tvStatus.setTypeface(null, Typeface.BOLD);
+        tvStatus.setPadding(0, dp(2), 0, 0);
+        textCol.addView(tvStatus);
+
+        card.addView(textCol);
+        return card;
+    }
+
+    private void addGridPair(LinearLayout row, LinearLayout leftCard, LinearLayout rightCard) {
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        lLp.setMargins(0, 0, dp(4), 0);
+        leftCard.setLayoutParams(lLp);
+
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        rLp.setMargins(dp(4), 0, 0, 0);
+        rightCard.setLayoutParams(rLp);
+
+        row.addView(leftCard);
+        row.addView(rightCard);
+    }
+
+    private TextView makeFooterActionPill(String text, String textColor, String borderColor) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.parseColor(textColor));
+        tv.setTextSize(9f);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setPadding(dp(12), dp(5), dp(12), dp(5));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(12));
+        bg.setColor(Color.parseColor("#AA0B1524"));
+        bg.setStroke(dp(1), Color.parseColor(borderColor));
+        tv.setBackground(bg);
+        return tv;
+    }
+
+    private void addProtocolFooter() {
+        View divider = new View(this);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        dLp.setMargins(0, dp(4), 0, dp(6));
+        divider.setLayoutParams(dLp);
+        divider.setBackgroundColor(Color.parseColor("#2294A3B8"));
+        rootLayout.addView(divider);
+
+        TextView footer = new TextView(this);
+        footer.setText("PESHAWAR SECURITY COMMAND • ENCRYPTED SYSTEM • EMERGENCY POLICE PROTOCOL");
+        footer.setTextColor(Color.parseColor("#64748B"));
+        footer.setTextSize(7.8f);
+        footer.setTypeface(null, Typeface.BOLD);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, 0, 0, dp(4));
+        rootLayout.addView(footer);
     }
 
     private void activateCoreShield() {
@@ -538,7 +910,6 @@ public class MainActivity extends AppCompatActivity {
     private void deactivateShieldCompletely() {
         prefs.edit().putBoolean("lifetime_active", false).apply();
 
-        // Cancel pending GPS alarm
         try {
             AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
             Intent intent = new Intent(this, GuardService.class);
@@ -548,10 +919,8 @@ public class MainActivity extends AppCompatActivity {
             if (am != null) am.cancel(pi);
         } catch (Exception ignored) {}
 
-        // Stop GPS background service
         stopService(new Intent(this, GuardService.class));
 
-        // Remove Device Admin so user can freely manage/uninstall if desired
         try {
             if (dpm.isAdminActive(adminComponent)) {
                 dpm.removeActiveAdmin(adminComponent);
@@ -560,31 +929,6 @@ public class MainActivity extends AppCompatActivity {
 
         Toast.makeText(this, "SHIELD TURNED OFF!", Toast.LENGTH_SHORT).show();
         renderScreen();
-    }
-
-    private void addDetailRow(LinearLayout parent, String label, String value, String valColor) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(4), dp(3), dp(4), dp(3));
-
-        TextView tvLabel = new TextView(this);
-        tvLabel.setText(label);
-        tvLabel.setTextColor(Color.parseColor("#B0C4DE"));
-        tvLabel.setTextSize(10);
-        tvLabel.setTypeface(null, Typeface.BOLD);
-        tvLabel.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.1f));
-
-        TextView tvVal = new TextView(this);
-        tvVal.setText(value);
-        tvVal.setTextColor(Color.parseColor(valColor));
-        tvVal.setTextSize(10);
-        tvVal.setTypeface(null, Typeface.BOLD);
-        tvVal.setGravity(Gravity.END);
-        tvVal.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f));
-
-        row.addView(tvLabel);
-        row.addView(tvVal);
-        parent.addView(row);
     }
 
     private boolean isAccessibilityEnabled() {
@@ -648,17 +992,22 @@ public class MainActivity extends AppCompatActivity {
         adView.setAdUnitId("ca-app-pub-3940256099942544/6300978111");
         LinearLayout.LayoutParams adLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        adLp.setMargins(0, dp(8), 0, 0);
+        adLp.setMargins(0, dp(4), 0, 0);
         adLp.gravity = Gravity.CENTER_HORIZONTAL;
         adView.setLayoutParams(adLp);
         adView.loadAd(new AdRequest.Builder().build());
         rootLayout.addView(adView);
     }
 
-    private LinearLayout makeGlassCard() {
+    private LinearLayout makeGlassCard(String bgColor, String borderColor) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(create3DPill("#D9081426", "#EB040B16", "#00E5FF"));
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.parseColor(bgColor), Color.parseColor("#E6070E1A")});
+        bg.setCornerRadius(dp(14));
+        bg.setStroke(dp(1), Color.parseColor(borderColor));
+        card.setBackground(bg);
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
         card.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -668,54 +1017,36 @@ public class MainActivity extends AppCompatActivity {
     private EditText makeCompactInput(String hint, int type, int maxLen) {
         EditText et = new EditText(this);
         et.setHint(hint);
-        et.setHintTextColor(Color.parseColor("#8892B0"));
+        et.setHintTextColor(Color.parseColor("#7E90A8"));
         et.setTextColor(Color.WHITE);
         et.setTextSize(13);
         et.setInputType(type);
         et.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxLen)});
         et.setPadding(dp(12), dp(8), dp(12), dp(8));
-        et.setBackground(create3DPill("#13274A", "#0A1529", "#3B5998"));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(10));
+        bg.setColor(Color.parseColor("#132238"));
+        bg.setStroke(dp(1), Color.parseColor("#334F73"));
+        et.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
-        lp.setMargins(0, dp(3), 0, dp(4));
+        lp.setMargins(0, dp(3), 0, dp(5));
         et.setLayoutParams(lp);
         return et;
-    }
-
-    private LayerDrawable create3DRound(String topColor, String bottomColor, String borderColor) {
-        GradientDrawable outerRim = new GradientDrawable();
-        outerRim.setShape(GradientDrawable.OVAL);
-        outerRim.setColor(Color.parseColor("#081226"));
-        outerRim.setStroke(dp(3), Color.parseColor(borderColor));
-
-        GradientDrawable shadow = new GradientDrawable();
-        shadow.setShape(GradientDrawable.OVAL);
-        shadow.setColor(Color.parseColor(bottomColor));
-
-        GradientDrawable face = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(topColor), Color.parseColor(bottomColor)});
-        face.setShape(GradientDrawable.OVAL);
-        face.setStroke(dp(4), Color.parseColor(borderColor));
-
-        LayerDrawable layer = new LayerDrawable(new GradientDrawable[]{outerRim, shadow, face});
-        layer.setLayerInset(1, dp(6), dp(6), dp(6), dp(6));
-        layer.setLayerInset(2, dp(6), dp(6), dp(6), dp(14));
-        return layer;
     }
 
     private LayerDrawable create3DPill(String topColor, String bottomColor, String borderColor) {
         GradientDrawable shadow = new GradientDrawable();
         shadow.setShape(GradientDrawable.RECTANGLE);
-        shadow.setCornerRadius(dp(16));
+        shadow.setCornerRadius(dp(12));
         shadow.setColor(Color.parseColor(bottomColor));
         GradientDrawable face = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Color.parseColor(topColor), Color.parseColor(bottomColor)});
         face.setShape(GradientDrawable.RECTANGLE);
-        face.setCornerRadius(dp(16));
-        face.setStroke(dp(2), Color.parseColor(borderColor));
+        face.setCornerRadius(dp(12));
+        face.setStroke(dp(1), Color.parseColor(borderColor));
         LayerDrawable layer = new LayerDrawable(new GradientDrawable[]{shadow, face});
-        layer.setLayerInset(1, 0, 0, 0, dp(4));
+        layer.setLayerInset(1, 0, 0, 0, dp(3));
         return layer;
     }
 
@@ -734,7 +1065,20 @@ public class MainActivity extends AppCompatActivity {
         renderScreen();
     }
 
-    private static class RealisticPeshawarBackground extends Drawable {
+    @Override
+    protected void onDestroy() {
+        if (pulseAnimator != null) {
+            pulseAnimator.cancel();
+            pulseAnimator = null;
+        }
+        super.onDestroy();
+    }
+
+    // =========================================================================
+    // CUSTOM CANVAS GRAPHICS — PESHAWAR SHIELD COMMAND VISUAL SUITE
+    // =========================================================================
+
+    private static class PeshawarCommandBackground extends Drawable {
         @Override
         public void draw(@NonNull Canvas canvas) {
             int w = getBounds().width();
@@ -742,129 +1086,707 @@ public class MainActivity extends AppCompatActivity {
             if (w <= 0 || h <= 0) return;
 
             float cx = w * 0.5f;
+            float baseY = Math.min(h * 0.41f, w * 0.86f);
 
+            // 1. Midnight Khyber Night Sky
             Paint skyPaint = new Paint();
-            skyPaint.setShader(new LinearGradient(0, 0, 0, h,
-                    new int[]{Color.parseColor("#030914"), Color.parseColor("#0A1D37"), Color.parseColor("#182838")},
-                    new float[]{0f, 0.65f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawRect(0, 0, w, h, skyPaint);
+            skyPaint.setShader(new LinearGradient(0, 0, 0, baseY,
+                    new int[]{Color.parseColor("#060E1A"), Color.parseColor("#0D213B"), Color.parseColor("#182B44")},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, baseY, skyPaint);
 
-            Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            glowPaint.setShader(new RadialGradient(cx, h * 0.78f, w * 0.65f,
-                    new int[]{Color.parseColor("#44FFB300"), Color.parseColor("#15FF6F00"), Color.TRANSPARENT},
+            // Warm horizon haze behind Bab-e-Khyber
+            Paint horizonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            horizonGlow.setShader(new RadialGradient(cx, baseY - w * 0.1f, w * 0.65f,
+                    new int[]{Color.parseColor("#33FFB74D"), Color.parseColor("#14D97706"), Color.TRANSPARENT},
                     null, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, h * 0.78f, w * 0.65f, glowPaint);
+            canvas.drawCircle(cx, baseY - w * 0.1f, w * 0.65f, horizonGlow);
 
-            Paint hillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            hillPaint.setColor(Color.parseColor("#081322"));
-            Path hills = new Path();
-            hills.moveTo(0, h * 0.88f);
-            hills.lineTo(0, h * 0.73f);
-            hills.quadTo(w * 0.22f, h * 0.66f, w * 0.45f, h * 0.74f);
-            hills.quadTo(w * 0.75f, h * 0.64f, w, h * 0.72f);
-            hills.lineTo(w, h * 0.88f);
-            hills.close();
-            canvas.drawPath(hills, hillPaint);
+            // Distant silhouette trees/buildings on left and right
+            Paint silPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            silPaint.setColor(Color.parseColor("#09111C"));
+            Path leftSil = new Path();
+            leftSil.moveTo(0, baseY);
+            leftSil.lineTo(0, baseY - w * 0.14f);
+            leftSil.quadTo(w * 0.09f, baseY - w * 0.18f, w * 0.18f, baseY - w * 0.11f);
+            leftSil.lineTo(w * 0.25f, baseY);
+            leftSil.close();
+            canvas.drawPath(leftSil, silPaint);
 
-            float baseY = h * 0.88f;
-            Paint groundPaint = new Paint();
-            groundPaint.setShader(new LinearGradient(0, baseY, 0, h,
-                    Color.parseColor("#0D1520"), Color.parseColor("#050911"), Shader.TileMode.CLAMP));
-            canvas.drawRect(0, baseY, w, h, groundPaint);
+            Path rightSil = new Path();
+            rightSil.moveTo(w, baseY);
+            rightSil.lineTo(w, baseY - w * 0.13f);
+            rightSil.lineTo(w * 0.88f, baseY - w * 0.15f);
+            rightSil.lineTo(w * 0.82f, baseY - w * 0.10f);
+            rightSil.lineTo(w * 0.74f, baseY);
+            rightSil.close();
+            canvas.drawPath(rightSil, silPaint);
+
+            // Distant street light glows
+            drawStreetLamp(canvas, w * 0.08f, baseY - w * 0.07f, w * 0.06f);
+            drawStreetLamp(canvas, w * 0.16f, baseY - w * 0.05f, w * 0.045f);
+            drawStreetLamp(canvas, w * 0.90f, baseY - w * 0.08f, w * 0.07f);
+            drawStreetLamp(canvas, w * 0.82f, baseY - w * 0.05f, w * 0.045f);
+
+            // 2. Bab-e-Khyber Monument
+            float towerW = w * 0.145f;
+            float towerH = w * 0.275f;
+            float spanW = w * 0.34f;
+            float leftTowerX = cx - spanW * 0.5f - towerW;
+            float rightTowerX = cx + spanW * 0.5f;
+
+            // Central spanning arch bridge
+            float bridgeTop = baseY - towerH * 0.80f;
+            float bridgeBottom = baseY - towerH * 0.62f;
+            Paint bridgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            bridgePaint.setShader(new LinearGradient(cx - spanW * 0.5f, bridgeTop, cx + spanW * 0.5f, bridgeBottom,
+                    new int[]{Color.parseColor("#8D704A"), Color.parseColor("#C7A573"), Color.parseColor("#7D613D")},
+                    null, Shader.TileMode.CLAMP));
+            canvas.drawRect(cx - spanW * 0.52f, bridgeTop, cx + spanW * 0.52f, bridgeBottom, bridgePaint);
+
+            // Bridge arch underside
+            Paint archCurvePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            archCurvePaint.setShader(new LinearGradient(cx, bridgeBottom, cx, baseY,
+                    Color.parseColor("#0D192B"), Color.parseColor("#132033"), Shader.TileMode.CLAMP));
+            Path archVoid = new Path();
+            archVoid.moveTo(cx - spanW * 0.5f, baseY);
+            archVoid.lineTo(cx - spanW * 0.5f, bridgeBottom + w * 0.02f);
+            archVoid.quadTo(cx, bridgeBottom - w * 0.06f, cx + spanW * 0.5f, bridgeBottom + w * 0.02f);
+            archVoid.lineTo(cx + spanW * 0.5f, baseY);
+            archVoid.close();
+            canvas.drawPath(archVoid, archCurvePaint);
+
+            // Arch rim stone
+            Paint archRim = new Paint(Paint.ANTI_ALIAS_FLAG);
+            archRim.setStyle(Paint.Style.STROKE);
+            archRim.setStrokeWidth(w * 0.012f);
+            archRim.setColor(Color.parseColor("#C8A878"));
+            Path archRimPath = new Path();
+            archRimPath.moveTo(cx - spanW * 0.5f, bridgeBottom + w * 0.022f);
+            archRimPath.quadTo(cx, bridgeBottom - w * 0.058f, cx + spanW * 0.5f, bridgeBottom + w * 0.022f);
+            canvas.drawPath(archRimPath, archRim);
+
+            // Central stone inscription plaque
+            Paint plaquePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            plaquePaint.setColor(Color.parseColor("#DDD0B8"));
+            canvas.drawRect(cx - w * 0.04f, bridgeTop + w * 0.01f, cx + w * 0.04f, bridgeTop + w * 0.036f, plaquePaint);
+
+            // Battlements along central bridge
+            drawBattlements(canvas, cx - spanW * 0.5f, bridgeTop, spanW, w * 0.018f, 9);
+
+            // Pakistan Flag at center top of arch
+            Paint polePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            polePaint.setColor(Color.parseColor("#94A3B8"));
+            polePaint.setStrokeWidth(2.5f);
+            float poleTop = bridgeTop - w * 0.075f;
+            canvas.drawLine(cx, bridgeTop - w * 0.016f, cx, poleTop, polePaint);
+
+            Paint flagGreen = new Paint(Paint.ANTI_ALIAS_FLAG);
+            flagGreen.setColor(Color.parseColor("#0B5D34"));
+            Path flagPath = new Path();
+            flagPath.moveTo(cx, poleTop);
+            flagPath.quadTo(cx + w * 0.025f, poleTop + w * 0.008f, cx + w * 0.045f, poleTop + w * 0.003f);
+            flagPath.lineTo(cx + w * 0.045f, poleTop + w * 0.030f);
+            flagPath.quadTo(cx + w * 0.025f, poleTop + w * 0.034f, cx, poleTop + w * 0.027f);
+            flagPath.close();
+            canvas.drawPath(flagPath, flagGreen);
+
+            Paint flagWhite = new Paint(Paint.ANTI_ALIAS_FLAG);
+            flagWhite.setColor(Color.parseColor("#E2E8F0"));
+            canvas.drawRect(cx, poleTop, cx + w * 0.011f, poleTop + w * 0.027f, flagWhite);
+
+            // Left & Right Cylindrical Watchtowers
+            drawWatchTower(canvas, leftTowerX, baseY, towerW, towerH, true);
+            drawWatchTower(canvas, rightTowerX, baseY, towerW, towerH, false);
+
+            // Iron fence silhouette beside monument
+            Paint fencePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fencePaint.setColor(Color.parseColor("#080E18"));
+            fencePaint.setStrokeWidth(2f);
+            canvas.drawLine(0, baseY - w * 0.028f, leftTowerX, baseY - w * 0.028f, fencePaint);
+            canvas.drawLine(rightTowerX + towerW, baseY - w * 0.028f, w, baseY - w * 0.028f, fencePaint);
+
+            // 3. Night Asphalt Road & Lower Dark Command Surface
+            Paint groundBg = new Paint();
+            groundBg.setShader(new LinearGradient(0, baseY, 0, h,
+                    new int[]{Color.parseColor("#111B2B"), Color.parseColor("#0B1320"), Color.parseColor("#060B14")},
+                    new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, baseY, w, h, groundBg);
 
             Paint roadPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            roadPaint.setColor(Color.parseColor("#162232"));
+            roadPaint.setShader(new LinearGradient(0, baseY, 0, h * 0.72f,
+                    Color.parseColor("#1A2638"), Color.parseColor("#09111E"), Shader.TileMode.CLAMP));
             Path road = new Path();
-            road.moveTo(cx - w * 0.14f, baseY);
-            road.lineTo(cx + w * 0.14f, baseY);
-            road.lineTo(cx + w * 0.34f, h);
-            road.lineTo(cx - w * 0.34f, h);
+            road.moveTo(cx - spanW * 0.52f, baseY);
+            road.lineTo(cx + spanW * 0.52f, baseY);
+            road.lineTo(w * 0.98f, h * 0.78f);
+            road.lineTo(w * 0.02f, h * 0.78f);
             road.close();
             canvas.drawPath(road, roadPaint);
 
-            float archH = h * 0.26f;
-            float archW = w * 0.76f;
-            float left = (w - archW) / 2f;
-            float right = left + archW;
-
-            Paint stonePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            stonePaint.setShader(new LinearGradient(left, baseY - archH, right, baseY,
-                    new int[]{Color.parseColor("#6D5438"), Color.parseColor("#8D6E49"), Color.parseColor("#4E3A24")},
+            // Subtle warm & cyan road glow reflections
+            Paint roadGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            roadGlow.setShader(new RadialGradient(cx, baseY + w * 0.25f, w * 0.45f,
+                    new int[]{Color.parseColor("#2200E5FF"), Color.parseColor("#14FFB74D"), Color.TRANSPARENT},
                     null, Shader.TileMode.CLAMP));
-
-            Path monument = new Path();
-            monument.moveTo(left, baseY);
-            monument.lineTo(left + archW * 0.06f, baseY - archH * 0.82f);
-            monument.lineTo(left + archW * 0.27f, baseY - archH * 0.82f);
-            monument.lineTo(left + archW * 0.29f, baseY - archH);
-            monument.lineTo(right - archW * 0.29f, baseY - archH);
-            monument.lineTo(right - archW * 0.27f, baseY - archH * 0.82f);
-            monument.lineTo(right - archW * 0.06f, baseY - archH * 0.82f);
-            monument.lineTo(right, baseY);
-            monument.close();
-            canvas.drawPath(monument, stonePaint);
-
-            Paint mortarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            mortarPaint.setColor(Color.parseColor("#332211"));
-            mortarPaint.setStrokeWidth(2f);
-            for (int i = 1; i <= 6; i++) {
-                float rowY = baseY - (archH * 0.13f * i);
-                canvas.drawLine(left + archW * 0.05f, rowY, right - archW * 0.05f, rowY, mortarPaint);
-            }
-
-            Paint crownPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            crownPaint.setColor(Color.parseColor("#A18056"));
-            float crownTop = baseY - archH;
-            float crownLeft = left + archW * 0.29f;
-            float crownWidth = archW * 0.42f;
-            int merlons = 7;
-            float stepW = crownWidth / (merlons * 2f - 1f);
-            for (int m = 0; m < merlons; m++) {
-                float mx = crownLeft + m * 2 * stepW;
-                canvas.drawRect(mx, crownTop - dpPx(w, 6), mx + stepW, crownTop, crownPaint);
-            }
-
-            Paint archTunnel = new Paint(Paint.ANTI_ALIAS_FLAG);
-            archTunnel.setShader(new LinearGradient(0, baseY - archH * 0.65f, 0, baseY,
-                    Color.parseColor("#040812"), Color.parseColor("#182A44"), Shader.TileMode.CLAMP));
-            Path archOpening = new Path();
-            float openingHalfW = archW * 0.15f;
-            archOpening.moveTo(cx - openingHalfW, baseY);
-            archOpening.lineTo(cx - openingHalfW, baseY - archH * 0.42f);
-            archOpening.quadTo(cx, baseY - archH * 0.68f, cx + openingHalfW, baseY - archH * 0.42f);
-            archOpening.lineTo(cx + openingHalfW, baseY);
-            archOpening.close();
-            canvas.drawPath(archOpening, archTunnel);
-
-            Paint goldRim = new Paint(Paint.ANTI_ALIAS_FLAG);
-            goldRim.setStyle(Paint.Style.STROKE);
-            goldRim.setColor(Color.parseColor("#FFD54F"));
-            goldRim.setStrokeWidth(3f);
-            canvas.drawPath(archOpening, goldRim);
-
-            Paint plaquePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            plaquePaint.setColor(Color.parseColor("#CC071526"));
-            float pW = w * 0.78f;
-            float pTop = baseY + dpPx(w, 6);
-            float pBot = pTop + dpPx(w, 22);
-            canvas.drawRoundRect(cx - pW / 2f, pTop, cx + pW / 2f, pBot, 12f, 12f, plaquePaint);
-
-            Paint plaqueBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
-            plaqueBorder.setStyle(Paint.Style.STROKE);
-            plaqueBorder.setColor(Color.parseColor("#FFD700"));
-            plaqueBorder.setStrokeWidth(2f);
-            canvas.drawRoundRect(cx - pW / 2f, pTop, cx + pW / 2f, pBot, 12f, 12f, plaqueBorder);
-
-            Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            textPaint.setColor(Color.parseColor("#FFD700"));
-            textPaint.setTextSize(Math.max(w * 0.029f, 22f));
-            textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-            textPaint.setTextAlign(Paint.Align.CENTER);
-            canvas.drawText("BAB-E-KHYBER • PESHAWAR SECURITY SHIELD", cx, pBot - dpPx(w, 6), textPaint);
+            canvas.drawCircle(cx, baseY + w * 0.25f, w * 0.45f, roadGlow);
         }
 
-        private float dpPx(int w, int v) {
-            return (w / 360f) * v;
+        private void drawStreetLamp(Canvas canvas, float x, float y, float r) {
+            Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
+            halo.setShader(new RadialGradient(x, y, r,
+                    new int[]{Color.parseColor("#BBFFB74D"), Color.parseColor("#33FF9800"), Color.TRANSPARENT},
+                    null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(x, y, r, halo);
+        }
+
+        private void drawWatchTower(Canvas canvas, float x, float baseY, float tw, float th, boolean litFromRight) {
+            float top = baseY - th;
+            int[] colors = litFromRight
+                    ? new int[]{Color.parseColor("#544029"), Color.parseColor("#A48358"), Color.parseColor("#DFC191")}
+                    : new int[]{Color.parseColor("#DFC191"), Color.parseColor("#A48358"), Color.parseColor("#544029")};
+
+            Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            bodyPaint.setShader(new LinearGradient(x, top, x + tw, top, colors, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(x, top, x + tw, baseY, bodyPaint);
+
+            // Stone masonry courses
+            Paint mortar = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mortar.setColor(Color.parseColor("#442B1D0E"));
+            mortar.setStrokeWidth(1.5f);
+            int rows = 11;
+            float rowStep = th / rows;
+            for (int r = 1; r < rows; r++) {
+                float ry = top + r * rowStep;
+                canvas.drawLine(x, ry, x + tw, ry, mortar);
+            }
+
+            // Flared parapet crown
+            float crownH = tw * 0.22f;
+            float crownPad = tw * 0.06f;
+            Paint crownPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            crownPaint.setShader(new LinearGradient(x - crownPad, top, x + tw + crownPad, top, colors,
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRect(x - crownPad, top - crownH * 0.5f, x + tw + crownPad, top + crownH * 0.4f, crownPaint);
+            drawBattlements(canvas, x - crownPad, top - crownH * 0.5f, tw + crownPad * 2f, crownH * 0.65f, 4);
+
+            // Uplight glow at tower base
+            Paint uplight = new Paint(Paint.ANTI_ALIAS_FLAG);
+            uplight.setShader(new RadialGradient(x + tw * 0.5f, baseY - th * 0.1f, tw * 1.1f,
+                    new int[]{Color.parseColor("#44FFCA6A"), Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(x + tw * 0.5f, baseY - th * 0.1f, tw * 1.1f, uplight);
+
+            // Arched wooden door
+            Paint doorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            doorPaint.setColor(Color.parseColor("#2B1A0E"));
+            float dw = tw * 0.44f;
+            float dh = th * 0.22f;
+            float dx = x + (tw - dw) * 0.5f;
+            Path door = new Path();
+            door.moveTo(dx, baseY);
+            door.lineTo(dx, baseY - dh * 0.68f);
+            door.quadTo(dx + dw * 0.5f, baseY - dh * 1.05f, dx + dw, baseY - dh * 0.68f);
+            door.lineTo(dx + dw, baseY);
+            door.close();
+            canvas.drawPath(door, doorPaint);
+        }
+
+        private void drawBattlements(Canvas canvas, float startX, float baseLineY, float totalW, float mh, int count) {
+            Paint merlonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            merlonPaint.setColor(Color.parseColor("#C7A573"));
+            float step = totalW / (count * 2f - 1f);
+            for (int i = 0; i < count; i++) {
+                float mx = startX + i * 2f * step;
+                canvas.drawRect(mx, baseLineY - mh, mx + step, baseLineY, merlonPaint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static class PoliceCrestDrawable extends Drawable {
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            int w = getBounds().width();
+            int h = getBounds().height();
+            float cx = w * 0.5f;
+            float cy = h * 0.52f;
+            float r = Math.min(w, h) * 0.42f;
+
+            Paint darkDisc = new Paint(Paint.ANTI_ALIAS_FLAG);
+            darkDisc.setColor(Color.parseColor("#0D1C30"));
+            canvas.drawCircle(cx, cy, r, darkDisc);
+
+            Paint goldRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+            goldRing.setStyle(Paint.Style.STROKE);
+            goldRing.setStrokeWidth(r * 0.14f);
+            goldRing.setShader(new LinearGradient(0, 0, w, h,
+                    Color.parseColor("#FFF0A5"), Color.parseColor("#B88928"), Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, r * 0.9f, goldRing);
+
+            // Inner shield silhouette
+            Paint shield = new Paint(Paint.ANTI_ALIAS_FLAG);
+            shield.setStyle(Paint.Style.STROKE);
+            shield.setStrokeWidth(r * 0.09f);
+            shield.setColor(Color.parseColor("#E5B84B"));
+            Path sp = new Path();
+            sp.moveTo(cx, cy - r * 0.46f);
+            sp.lineTo(cx + r * 0.42f, cy - r * 0.28f);
+            sp.lineTo(cx + r * 0.35f, cy + r * 0.2f);
+            sp.quadTo(cx, cy + r * 0.54f, cx, cy + r * 0.54f);
+            sp.quadTo(cx, cy + r * 0.54f, cx - r * 0.35f, cy + r * 0.2f);
+            sp.lineTo(cx - r * 0.42f, cy - r * 0.28f);
+            sp.close();
+            canvas.drawPath(sp, shield);
+
+            // Crescent & star top accent
+            Paint starPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            starPaint.setColor(Color.parseColor("#F5D06F"));
+            canvas.drawCircle(cx, cy - r * 0.05f, r * 0.16f, starPaint);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static class MiniCheckShieldDrawable extends Drawable {
+        private final int color;
+
+        MiniCheckShieldDrawable(int color) {
+            this.color = color;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            int w = getBounds().width();
+            int h = getBounds().height();
+            float cx = w * 0.5f;
+
+            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fill.setColor(Color.argb(45, Color.red(color), Color.green(color), Color.blue(color)));
+
+            Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(Math.max(w * 0.08f, 2f));
+            stroke.setStrokeJoin(Paint.Join.ROUND);
+            stroke.setColor(color);
+
+            Path p = new Path();
+            p.moveTo(cx, h * 0.08f);
+            p.lineTo(w * 0.86f, h * 0.24f);
+            p.lineTo(w * 0.80f, h * 0.58f);
+            p.quadTo(cx, h * 0.90f, cx, h * 0.92f);
+            p.quadTo(cx, h * 0.90f, w * 0.20f, h * 0.58f);
+            p.lineTo(w * 0.14f, h * 0.24f);
+            p.close();
+            canvas.drawPath(p, fill);
+            canvas.drawPath(p, stroke);
+
+            Paint check = new Paint(Paint.ANTI_ALIAS_FLAG);
+            check.setStyle(Paint.Style.STROKE);
+            check.setStrokeWidth(Math.max(w * 0.09f, 2.2f));
+            check.setStrokeCap(Paint.Cap.ROUND);
+            check.setStrokeJoin(Paint.Join.ROUND);
+            check.setColor(color);
+            Path cp = new Path();
+            cp.moveTo(w * 0.32f, h * 0.50f);
+            cp.lineTo(w * 0.45f, h * 0.63f);
+            cp.lineTo(w * 0.68f, h * 0.37f);
+            canvas.drawPath(cp, check);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static class OrbLockShieldDrawable extends Drawable {
+        private final int accent;
+
+        OrbLockShieldDrawable(int accent) {
+            this.accent = accent;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            int w = getBounds().width();
+            int h = getBounds().height();
+            float cx = w * 0.5f;
+
+            Paint shieldFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            shieldFill.setShader(new LinearGradient(0, 0, 0, h,
+                    Color.parseColor("#2A3B52"), Color.parseColor("#111B2B"), Shader.TileMode.CLAMP));
+
+            Paint shieldStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            shieldStroke.setStyle(Paint.Style.STROKE);
+            shieldStroke.setStrokeWidth(w * 0.07f);
+            shieldStroke.setColor(accent);
+
+            Path sp = new Path();
+            sp.moveTo(cx, h * 0.08f);
+            sp.lineTo(w * 0.85f, h * 0.22f);
+            sp.lineTo(w * 0.78f, h * 0.62f);
+            sp.quadTo(cx, h * 0.92f, cx, h * 0.92f);
+            sp.quadTo(cx, h * 0.92f, w * 0.22f, h * 0.62f);
+            sp.lineTo(w * 0.15f, h * 0.22f);
+            sp.close();
+            canvas.drawPath(sp, shieldFill);
+            canvas.drawPath(sp, shieldStroke);
+
+            // Padlock inside shield
+            Paint lockPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lockPaint.setColor(accent);
+            RectF lockBody = new RectF(cx - w * 0.17f, h * 0.45f, cx + w * 0.17f, h * 0.70f);
+            canvas.drawRoundRect(lockBody, w * 0.04f, w * 0.04f, lockPaint);
+
+            Paint shackle = new Paint(Paint.ANTI_ALIAS_FLAG);
+            shackle.setStyle(Paint.Style.STROKE);
+            shackle.setStrokeWidth(w * 0.055f);
+            shackle.setColor(accent);
+            RectF shackleRect = new RectF(cx - w * 0.10f, h * 0.28f, cx + w * 0.10f, h * 0.48f);
+            canvas.drawArc(shackleRect, 180, 180, false, shackle);
+
+            Paint keyhole = new Paint(Paint.ANTI_ALIAS_FLAG);
+            keyhole.setColor(Color.parseColor("#111B2B"));
+            canvas.drawCircle(cx, h * 0.55f, w * 0.036f, keyhole);
+            canvas.drawRect(cx - w * 0.015f, h * 0.56f, cx + w * 0.015f, h * 0.63f, keyhole);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static class HudRadarDrawable extends Drawable {
+        private final boolean isArmed;
+        private final boolean isLifetime;
+
+        HudRadarDrawable(boolean isArmed, boolean isLifetime) {
+            this.isArmed = isArmed;
+            this.isLifetime = isLifetime;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            int w = getBounds().width();
+            int h = getBounds().height();
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float maxR = Math.min(w, h) * 0.48f;
+
+            int cyanColor = isArmed ? Color.parseColor("#2DD4BF")
+                    : isLifetime ? Color.parseColor("#FBBF24")
+                    : Color.parseColor("#F87171");
+
+            // Radial soft glow behind orb
+            Paint backGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            backGlow.setShader(new RadialGradient(cx, cy, maxR,
+                    new int[]{Color.argb(55, Color.red(cyanColor), Color.green(cyanColor), Color.blue(cyanColor)),
+                            Color.TRANSPARENT},
+                    null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, maxR, backGlow);
+
+            // 4-way crosshair lines
+            Paint crossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            crossPaint.setColor(Color.parseColor("#442DD4BF"));
+            crossPaint.setStrokeWidth(1.5f);
+            canvas.drawLine(cx - maxR, cy, cx + maxR, cy, crossPaint);
+            canvas.drawLine(cx, cy - maxR, cx, cy + maxR, crossPaint);
+
+            // Outer cyan segmented ring
+            Paint cyanArc = new Paint(Paint.ANTI_ALIAS_FLAG);
+            cyanArc.setStyle(Paint.Style.STROKE);
+            cyanArc.setStrokeWidth(w * 0.008f);
+            cyanArc.setColor(cyanColor);
+            RectF rOuter = new RectF(cx - maxR * 0.92f, cy - maxR * 0.92f, cx + maxR * 0.92f, cy + maxR * 0.92f);
+            canvas.drawArc(rOuter, -135, 95, false, cyanArc);
+            canvas.drawArc(rOuter, 150, 50, false, cyanArc);
+            canvas.drawArc(rOuter, -25, 55, false, cyanArc);
+
+            // Gold secondary arc ring
+            Paint goldArc = new Paint(Paint.ANTI_ALIAS_FLAG);
+            goldArc.setStyle(Paint.Style.STROKE);
+            goldArc.setStrokeWidth(w * 0.006f);
+            goldArc.setColor(Color.parseColor("#D4AF37"));
+            RectF rMid = new RectF(cx - maxR * 0.82f, cy - maxR * 0.82f, cx + maxR * 0.82f, cy + maxR * 0.82f);
+            canvas.drawArc(rMid, -55, 110, false, goldArc);
+            canvas.drawArc(rMid, 125, 110, false, goldArc);
+
+            // Fine radar tick marks
+            Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tickPaint.setStrokeWidth(1.5f);
+            float tickIn = maxR * 0.72f;
+            float tickOut = maxR * 0.76f;
+            for (int deg = 0; deg < 360; deg += 5) {
+                double rad = Math.toRadians(deg);
+                tickPaint.setColor(deg % 30 == 0 ? Color.parseColor("#CC2DD4BF") : Color.parseColor("#5594A3B8"));
+                float x1 = (float) (cx + Math.cos(rad) * tickIn);
+                float y1 = (float) (cy + Math.sin(rad) * tickIn);
+                float x2 = (float) (cx + Math.cos(rad) * tickOut);
+                float y2 = (float) (cy + Math.sin(rad) * tickOut);
+                canvas.drawLine(x1, y1, x2, y2, tickPaint);
+            }
+
+            // Gold glowing nodes at left and right
+            Paint nodePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            nodePaint.setColor(Color.parseColor("#E5B84B"));
+            canvas.drawCircle(cx - maxR * 0.82f, cy, w * 0.012f, nodePaint);
+            canvas.drawCircle(cx + maxR * 0.82f, cy, w * 0.012f, nodePaint);
+
+            // Curved HUD label along bottom arc
+            Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            textPaint.setColor(Color.parseColor("#CBD5E1"));
+            textPaint.setTextSize(w * 0.027f);
+            textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+            textPaint.setTextAlign(Paint.Align.CENTER);
+
+            Path textArc = new Path();
+            float textR = maxR * 0.86f;
+            RectF textRect = new RectF(cx - textR, cy - textR, cx + textR, cy + textR);
+            textArc.addArc(textRect, 155, -130);
+            canvas.drawTextOnPath("LIFETIME GPS TRACKING ACTIVE • 25M MOVEMENT DETECTOR", textArc, 0, 0, textPaint);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(@Nullable ColorFilter colorFilter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static class ShieldOrbView extends View {
+        private final String headline;
+        private final String subtitle;
+        private final int stateAccent;
+        private final boolean isArmed;
+        private boolean isPressedDown = false;
+
+        ShieldOrbView(Context context, String headline, String subtitle, int stateAccent, boolean isArmed) {
+            super(context);
+            this.headline = headline;
+            this.subtitle = subtitle;
+            this.stateAccent = stateAccent;
+            this.isArmed = isArmed;
+            setClickable(true);
+            setFocusable(true);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    isPressedDown = true;
+                    invalidate();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    isPressedDown = false;
+                    invalidate();
+                    break;
+            }
+            return super.onTouchEvent(event);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) return;
+
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float r = Math.min(w, h) * 0.48f;
+            if (isPressedDown) {
+                canvas.save();
+                canvas.scale(0.96f, 0.96f, cx, cy);
+            }
+
+            // 1. Brushed Metallic Silver Outer Bezel
+            Paint silverRim = new Paint(Paint.ANTI_ALIAS_FLAG);
+            silverRim.setShader(new SweepGradient(cx, cy,
+                    new int[]{
+                            Color.parseColor("#CBD5E1"),
+                            Color.parseColor("#475569"),
+                            Color.parseColor("#F1F5F9"),
+                            Color.parseColor("#64748B"),
+                            Color.parseColor("#E2E8F0"),
+                            Color.parseColor("#334155"),
+                            Color.parseColor("#CBD5E1")
+                    }, null));
+            canvas.drawCircle(cx, cy, r, silverRim);
+
+            // Outer sharp highlight ring
+            Paint rimStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rimStroke.setStyle(Paint.Style.STROKE);
+            rimStroke.setStrokeWidth(2f);
+            rimStroke.setColor(Color.parseColor("#99FFFFFF"));
+            canvas.drawCircle(cx, cy, r * 0.99f, rimStroke);
+
+            // 2. Inner Gold / State Glow Ring
+            float innerBezelR = r * 0.84f;
+            Paint goldRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+            goldRing.setStyle(Paint.Style.STROKE);
+            goldRing.setStrokeWidth(r * 0.06f);
+            goldRing.setShader(new LinearGradient(0, cy - innerBezelR, 0, cy + innerBezelR,
+                    isArmed ? Color.parseColor("#FFF0A5") : stateAccent,
+                    Color.parseColor("#A87C24"),
+                    Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, innerBezelR, goldRing);
+
+            // 3. Glossy Midnight Dome Face
+            float faceR = r * 0.81f;
+            Paint domePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            domePaint.setShader(new RadialGradient(cx, cy - faceR * 0.2f, faceR * 1.15f,
+                    new int[]{Color.parseColor("#2B3D54"), Color.parseColor("#162336"), Color.parseColor("#0A121F")},
+                    new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, faceR, domePaint);
+
+            // Curved upper glass sheen
+            Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sheenPaint.setShader(new LinearGradient(cx, cy - faceR, cx, cy,
+                    Color.parseColor("#38FFFFFF"), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            Path sheenPath = new Path();
+            sheenPath.addOval(new RectF(cx - faceR * 0.78f, cy - faceR * 0.92f,
+                    cx + faceR * 0.78f, cy + faceR * 0.1f), Path.Direction.CW);
+            canvas.save();
+            Path clipFace = new Path();
+            clipFace.addCircle(cx, cy, faceR * 0.98f, Path.Direction.CW);
+            canvas.clipPath(clipFace);
+            canvas.drawPath(sheenPath, sheenPaint);
+            canvas.restore();
+
+            // 4. Gold Shield + Padlock Vector Icon
+            float iconSize = r * 0.56f;
+            float iconTop = cy - r * 0.54f;
+            drawGoldShieldLock(canvas, cx - iconSize * 0.5f, iconTop, iconSize, iconSize);
+
+            // 5. Crisp Command Text Inside Orb
+            Paint headPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            headPaint.setTextAlign(Paint.Align.CENTER);
+            headPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+            headPaint.setTextSize(r * 0.145f);
+            headPaint.setColor(Color.parseColor("#F5D06F"));
+            canvas.drawText(headline, cx, cy + r * 0.25f, headPaint);
+
+            Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            subPaint.setTextAlign(Paint.Align.CENTER);
+            subPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+            subPaint.setTextSize(r * 0.088f);
+            subPaint.setColor(isArmed ? Color.parseColor("#CBD5E1") : stateAccent);
+            canvas.drawText(subtitle, cx, cy + r * 0.40f, subPaint);
+
+            if (isPressedDown) {
+                canvas.restore();
+            }
+        }
+
+        private void drawGoldShieldLock(Canvas canvas, float left, float top, float iw, float ih) {
+            float cx = left + iw * 0.5f;
+
+            Paint outerGold = new Paint(Paint.ANTI_ALIAS_FLAG);
+            outerGold.setStyle(Paint.Style.STROKE);
+            outerGold.setStrokeWidth(iw * 0.08f);
+            outerGold.setShader(new LinearGradient(left, top, left + iw, top + ih,
+                    Color.parseColor("#FFF0A5"), Color.parseColor("#B08227"), Shader.TileMode.CLAMP));
+
+            Paint innerFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            innerFill.setShader(new LinearGradient(left, top, left, top + ih,
+                    Color.parseColor("#3A3429"), Color.parseColor("#182230"), Shader.TileMode.CLAMP));
+
+            Path sp = new Path();
+            sp.moveTo(cx, top + ih * 0.06f);
+            sp.lineTo(left + iw * 0.88f, top + ih * 0.22f);
+            sp.lineTo(left + iw * 0.80f, top + ih * 0.64f);
+            sp.quadTo(cx, top + ih * 0.94f, cx, top + ih * 0.94f);
+            sp.quadTo(cx, top + ih * 0.94f, left + iw * 0.20f, top + ih * 0.64f);
+            sp.lineTo(left + iw * 0.12f, top + ih * 0.22f);
+            sp.close();
+            canvas.drawPath(sp, innerFill);
+            canvas.drawPath(sp, outerGold);
+
+            // Gold Padlock
+            Paint goldSolid = new Paint(Paint.ANTI_ALIAS_FLAG);
+            goldSolid.setShader(new LinearGradient(left, top + ih * 0.3f, left + iw, top + ih * 0.8f,
+                    Color.parseColor("#FFF0A5"), Color.parseColor("#C29230"), Shader.TileMode.CLAMP));
+
+            Paint shackle = new Paint(Paint.ANTI_ALIAS_FLAG);
+            shackle.setStyle(Paint.Style.STROKE);
+            shackle.setStrokeWidth(iw * 0.065f);
+            shackle.setColor(Color.parseColor("#F5D06F"));
+            RectF sRect = new RectF(cx - iw * 0.12f, top + ih * 0.26f, cx + iw * 0.12f, top + ih * 0.48f);
+            canvas.drawArc(sRect, 180, 180, false, shackle);
+
+            RectF bodyRect = new RectF(cx - iw * 0.20f, top + ih * 0.44f, cx + iw * 0.20f, top + ih * 0.72f);
+            canvas.drawRoundRect(bodyRect, iw * 0.05f, iw * 0.05f, goldSolid);
+
+            Paint keyHole = new Paint(Paint.ANTI_ALIAS_FLAG);
+            keyHole.setColor(Color.parseColor("#182230"));
+            canvas.drawCircle(cx, top + ih * 0.55f, iw * 0.042f, keyHole);
+            canvas.drawRect(cx - iw * 0.018f, top + ih * 0.56f, cx + iw * 0.018f, top + ih * 0.64f, keyHole);
+        }
+    }
+
+    private static class ModuleIconDrawable extends Drawable {
+        static final int TYPE_POWER = 1;
+        static final int TYPE_SIM = 2;
+        static final int TYPE_TARGET = 3;
+        static final int TYPE_WIFI = 4;
+
+        private final int type;
+        private final int color;
+
+        ModuleIconDrawable(int type, int color) {
+            this.type = type;
+            this.color = color;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            int w = getBounds().width();
+            int h = getBounds().height();
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+
+            Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(Math.max(w * 0.10f, 2f));
+            stroke.setStrokeCap(Paint.Cap.ROUND);
+            stroke.setStrokeJoin(Paint.Join.ROUND);
+            stroke.setColor(color);
+
+            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fill.setColor(color);
+
+            if (type == TYPE_POWER) {
+                RectF arcRect = new RectF(w * 0.18f, h * 0.20f, w * 0.82f, h * 0.84f);
+                canvas.drawArc(arcRect, -55, 290, false, stroke);
+                canvas.drawLine(cx, h * 0.12f, cx, h * 0.46f, stroke);
+            } else if (type == TYPE_SIM) {
+                Path sim = new Path();
+                sim.moveTo(w * 0.22f, h * 0.14f);
+                sim.lineTo(w * 0.62f, h * 0.14f);
+                sim.lineTo(w * 0.78f, h * 0.30f);
+                sim.lineTo(w * 0.78f, h * 0.86f);
+                sim.lineTo(w * 0.22f, h * 0.86f);
+                sim.close();
+                canvas.drawPath(sim, stroke);
+                canvas.drawRect(w * 0.35f, h * 0.42f, w * 0.65f, h * 0.72f, stroke);
+            } else if (type == TYPE_TARGET) {
+                canvas.drawCircle(cx, cy, w * 0.32f, stroke);
+                canvas.drawCircle(cx, cy, w * 0.10f, fill);
+                canvas.drawLine(cx, h * 0.08f, cx, h * 0.24f, stroke);
+                canvas.drawLine(cx, h * 0.76f, cx, h * 0.92f, stroke);
+                canvas.drawLine(w * 0.08f, cy, w * 0.24f, cy, stroke);
+                canvas.drawLine(w * 0.76f, cy, w * 0.92f, cy, stroke);
+            } else if (type == TYPE_WIFI) {
+                canvas.drawCircle(cx, h * 0.78f, w * 0.08f, fill);
+                RectF r1 = new RectF(w * 0.28f, h * 0.48f, w * 0.72f, h * 0.92f);
+                canvas.drawArc(r1, -135, 90, false, stroke);
+                RectF r2 = new RectF(w * 0.12f, h * 0.26f, w * 0.88f, h * 1.02f);
+                canvas.drawArc(r2, -135, 90, false, stroke);
+            }
         }
 
         @Override public void setAlpha(int alpha) {}
